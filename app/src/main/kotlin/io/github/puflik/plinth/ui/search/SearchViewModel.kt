@@ -74,6 +74,7 @@ sealed interface OnlineResults {
     data class Found(
         val sections: List<OnlineSection>,
         val loading: Set<String> = emptySet(),
+        val query: String = "",
     ) : OnlineResults
 }
 
@@ -420,6 +421,7 @@ private class SearchNetwork(
                 OnlineResults.Found(
                     OnlineProviderIds.ALL.mapNotNull { attempts[it]?.section },
                     attempts.filterValues { !it.completed }.keys.toSet(),
+                    checkNotNull(context).text,
                 )
             }
         output?.trySend(snapshot)

@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +85,7 @@ fun SearchScreen(
     // круг через её Flow отставал от быстрого ввода и стирал буквы.
     val query = rememberTextFieldState()
     LaunchedEffect(query) { snapshotFlow { query.text.toString() }.collect(viewModel::onQuery) }
-    var expandedProviders by rememberSaveable(query.text.toString().trim()) { mutableStateOf(emptyList<String>()) }
+    val (expandedProviders, onExpand) = rememberExpansion((state.online as? OnlineResults.Found)?.query)
     val feedback = rememberTrackActionFeedback(onOpenPlayer)
     val onTrack = { track: LibraryTrack, action: TrackAction ->
         viewModel.onTrack(track, action)
@@ -127,14 +128,29 @@ fun SearchScreen(
             state.online != OnlineResults.None ->
                 LazyColumn {
                     library(state.results, onTrack)
-                    online(state.online, songs, onOpenAlbum, viewModel::onRetryOnline, expandedProviders) { provider ->
-                        expandedProviders = expandedProviders + provider
-                    }
+                    online(state.online, songs, onOpenAlbum, viewModel::onRetryOnline, expandedProviders, onExpand)
                 }
             state.results.isNotEmpty() -> LazyColumn { tracks(state.results, onTrack) }
             state.searched -> Message(stringResource(R.string.search_nothing_found))
             else -> Message(stringResource(R.string.search_prompt))
         }
+    }
+}
+
+@Composable
+private fun rememberExpansion(shownQuery: String?): Pair<List<String>, (String) -> Unit> {
+    var expandedQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedExpandedProviders by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val expandedProviders = if (expandedQuery == shownQuery) savedExpandedProviders else emptyList()
+    SideEffect {
+        if (shownQuery != null && expandedQuery != shownQuery) {
+            expandedQuery = shownQuery
+            savedExpandedProviders = emptyList()
+        }
+    }
+    return expandedProviders to { provider ->
+        expandedQuery = shownQuery
+        savedExpandedProviders = expandedProviders + provider
     }
 }
 
