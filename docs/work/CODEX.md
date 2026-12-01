@@ -421,6 +421,37 @@ pre-release от 2026-10-15 по времени автора (+05:00).
 
 ## Проверки и местная среда
 
+### Экранные тесты R2 на Windows
+
+3 декабря на Windows проверен отдельный AVD `Plinth_R2_API36`.
+Установленный образ — Android 36 Google Play x86_64; WHPX доступен.
+Первый запуск завершился за 84 секунды. ADB подтвердил
+`sys.boot_completed=1`, API 36, x86_64, 1080×2280 и 440 dpi.
+Предыдущие восемь проверок R1 на ноутбуке выполнялись на API 35.
+
+Для повторного прогона на этой машине откройте PowerShell. При свободных
+портах 5580 и 5581 запустите уже созданный AVD:
+
+```powershell
+$env:ANDROID_AVD_HOME = 'C:\claude\plinth-r2-avds'
+$r2Sdk = 'C:\Users\User\AppData\Local\Android\Sdk'
+& "$r2Sdk\emulator\emulator.exe" -avd Plinth_R2_API36 -port 5580 -no-snapshot -no-window -no-audio -gpu swiftshader_indirect -memory 2048 -cores 2
+```
+
+Во втором терминале проверьте устройство перед установкой тестовых APK:
+
+```powershell
+$r2Adb = 'C:\Users\User\AppData\Local\Android\Sdk\platform-tools\adb.exe'
+& $r2Adb -s emulator-5580 emu avd name
+& $r2Adb -s emulator-5580 shell getprop sys.boot_completed
+```
+
+Ожидаемые ответы — `Plinth_R2_API36` и `1`. Для установки, instrumentation
+и остановки используйте тот же `-s emulator-5580`. Устройство останавливается
+командой `& $r2Adb -s emulator-5580 emu kill`.
+
+### Сборка и статические проверки
+
 - Gradle запускать из PowerShell с
   `$env:JAVA_HOME = 'C:\Program Files\Android\openjdk\jdk-21.0.8'`.
   Этот JDK существует; системная Java указывает на Java 8. SDK задан в
