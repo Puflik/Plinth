@@ -34,13 +34,16 @@ README описывает выпущенную 0.2.3; текущую работ�
 
 ## Точка продолжения
 
-**21 декабря 2026 года.** Следующий этап — независимая проверка Astra max
-для [задания Sol](https://github.com/Puflik/Plinth/blob/cde4fe32187918df815db4e2b7638a99655dac10/docs/work/version-case.md)
-и [защищённых тестов](https://github.com/Puflik/Plinth/blob/8b50318d2a14e1a4624a9c0095c9010f3db5c1a2/core/ffi/src/api/version_case_tests.rs).
+**21 декабря 2026 года.** [Astra приняла первый этап](version-case-review-20261221.md)
+по [заданию Sol](https://github.com/Puflik/Plinth/blob/cde4fe32187918df815db4e2b7638a99655dac10/docs/work/version-case.md)
+и [защищённым тестам](https://github.com/Puflik/Plinth/blob/8b50318d2a14e1a4624a9c0095c9010f3db5c1a2/core/ffi/src/api/version_case_tests.rs).
 Ветка `work/version-case`, каталог `C:/claude/Plinth-version-case`,
 коммит тестов `8b50318`, уточнение только в документе `cde4fe3`.
-Сверить [решение и сигнатуры](../decisions.md#2026-12-21) с
-[анализом сохранности](version-case-safety-20261221.md#первый-защищённый-red-для-sol).
+Далее подготовить план `version-binding` на основе [решения](../decisions.md#2026-12-21)
+и [анализа сохранности](version-case-safety-20261221.md#первый-защищённый-red-для-sol).
+Добавить защищённые проверки, что старые события по-прежнему указывают на
+исходную запись и что повторный выбор не добавляет лишних версий. Новому
+плану до реализации требуется отдельное ревью Astra max.
 Контроль без выбора прошёл в составе 192 тестов до добавления вызовов
 новых методов. В опубликованной ветке ожидаются четыре E0599 из-за
 отсутствия `bind_local_version` и `reset_local_version`. Приёмка выбора
