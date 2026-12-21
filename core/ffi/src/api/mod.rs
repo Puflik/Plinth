@@ -24,6 +24,8 @@ mod r9f_tests;
 mod scan_api;
 mod test_api;
 #[cfg(test)]
+mod version_binding_tests;
+#[cfg(test)]
 mod version_case_tests;
 #[cfg(test)]
 mod yu3g_tests;
