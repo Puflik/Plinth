@@ -11,6 +11,10 @@
 //! `api/library_api.rs`, действия пользователя — `api/journal_api.rs`.
 
 mod api;
+#[cfg(test)]
+mod journal_loss_fixture;
+#[cfg(test)]
+mod journal_loss_tests;
 mod logging;
 mod panic;
 #[cfg(test)]
