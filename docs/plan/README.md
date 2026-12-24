@@ -25,7 +25,7 @@
 | 17 | Надёжность, безопасность и эксплуатация | [17-reliability.md](17-reliability.md) | 206 | 12080 |
 | 18 | Таблица решений и умолчаний | [18-decisions-table.md](18-decisions-table.md) | 41 | 2200 |
 | 19 | Полный реестр фич | [19-feature-registry.md](19-feature-registry.md) | 168 | 5142 |
-| 20 | Дорожная карта | [20-roadmap.md](20-roadmap.md) | 288 | 19114 |
+| 20 | Дорожная карта | [20-roadmap.md](20-roadmap.md) | 290 | 19306 |
 | 21 | Распространение | [21-distribution.md](21-distribution.md) | 16 | 827 |
 | 22 | Правовые границы | [22-legal.md](22-legal.md) | 36 | 1611 |
 | 23 | Ресурсы и оценка | [23-estimates.md](23-estimates.md) | 34 | 1257 |
@@ -33,7 +33,7 @@
 | 25 | Критерии готовности | [25-readiness.md](25-readiness.md) | 36 | 1615 |
 | 26 | Открытые вопросы | [26-open-questions.md](26-open-questions.md) | 85 | 6001 |
 | 27 | Глоссарий | [27-glossary.md](27-glossary.md) | 20 | 1344 |
-| | **Итого по таблице** | | **2401** | **132458** |
+| | **Итого по таблице** | | **2403** | **132650** |
 
 ## Как читать
 
