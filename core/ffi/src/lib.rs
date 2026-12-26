@@ -12,6 +12,10 @@
 
 mod api;
 #[cfg(test)]
+mod journal_input_fixture;
+#[cfg(test)]
+mod journal_input_tests;
+#[cfg(test)]
 mod journal_loss_fixture;
 #[cfg(test)]
 mod journal_loss_tests;
