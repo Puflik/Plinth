@@ -11,7 +11,10 @@
 Отдельные проверки согласованных пар на схемах 1–4, чтения WAL и чистых функций инспекции должны дополнить защиту до реализации. Подготовка старых схем требует отдельного решения по созданию данных без изменения зависимостей FFI. Для R2 нужен устойчивый к остановке протокол отмены и возобновления конкретной операции без исходного носителя. Для R3 нужно проверить передачу активного журнала при двух последовательных переустановках через Android. Оба проекта ждут согласования.
 
 - **Ветка:** `work/journal-startup-guard` · **Ворктри:** `C:\claude\Plinth-journal-startup-guard`.
-- **Основа:** `65026f020429868490599e49609ef6d5d66510d1` из `work/journal-loss`. Полный хеш коммита защиты фиксируется после создания коммита.
+- **Основа:** `65026f020429868490599e49609ef6d5d66510d1` из `work/journal-loss`.
+- **Новая опора FFI:** `c250c368e8e6be75544724b3e69e335b44756aa4`. Защищены `startup_preflight_fixture.rs`, `startup_preflight_tests.rs` и их подключения. Прежние опоры действуют независимо.
+- **Проверки координатора:** 203 успешных и 34 ожидаемых падения из 237. Все прежние 219 результатов совпали по именам. В отдельном последовательном прогоне и трёх повторных параллельных прогонах новых тестов пройден контроль исправной библиотеки. В остальных 17 случаях обе попытки ошибочно открыли библиотеку и изменили файлы. Форматирование и Clippy прошли.
+- **Основание:** [повторное ревью](https://github.com/Puflik/Plinth/blob/b6676c3e05a66d61e9d87c0fe919871cfe0edc0d/docs/work/journal-startup-recheck-20261227.md) и [контрольные пары SQLite](https://github.com/Puflik/Plinth/blob/b6676c3e05a66d61e9d87c0fe919871cfe0edc0d/docs/work/journal-schema-pairs-20261227.md).
 - **Откуда:** [ревью всех 49 строк, пять P1 и минимальные правки](https://github.com/Puflik/Plinth/blob/fc9d6e2/docs/work/journal-startup-review-20261227.md), [переустановка и предел определения свежести](https://github.com/Puflik/Plinth/blob/fc9d6e2/docs/work/journal-reinstall-20261227.md), [исходная поимённая матрица](https://github.com/Puflik/Plinth/blob/fc9d6e2/docs/work/journal-startup-matrix-20261227.md); решения автора 26–27 декабря.
 - **Данные пользователя:** да, журнал/SQL/CRDT; неоднозначные копии не исправлять автоматически, C4 восстанавливать только после выбора.
 - **Исследование и ревью:** `gpt-6-astra`, `max`; **планировщик фактически:** `gpt-6.1-sol`, `xhigh`, 2026-12-27.
@@ -51,7 +54,7 @@
 
 ### Точные предлагаемые интерфейсы инспекции
 
-Следующие сигнатуры — предложение для утверждения Astra max до тестового коммита, а не существующий API. Общие структуры пробы находятся в `plinth_library::db::startup_probe`, инспектор — в `plinth_sync::journal::inspect`. Указанные счётчики проверяются вызывающим кодом; пропуск кадра не считается успехом.
+Следующие две сигнатуры допущены для планирования изолированных тестов инспекции. В рабочем коде их пока нет. Общие структуры пробы находятся в `plinth_library::db::startup_probe`, инспектор — в `plinth_sync::journal::inspect`. Пропуск кадра не считается успехом.
 
 ```rust
 pub struct JournalInput<'a> {
@@ -198,7 +201,7 @@ UUID записан в durable intent до создания device; повтор
 
 ## Файлы
 
-- **Менять сейчас:** только четыре файла текущего этапа, перечисленные в начале документа.
+- **Текущий этап завершён:** новые проверки FFI зафиксированы. Для изменений вне этого этапа нужно отдельное назначение.
 - **Будущая подготовка защиты, только после согласования:** новые `core/ffi/src/startup_preflight_fixture.rs`, `core/ffi/src/startup_preflight_tests.rs`, `core/ffi/src/startup_recovery_tests.rs`, `core/sync/src/journal/inspect_tests.rs`, `core/library/src/db/startup_probe_tests.rs`; cfg(test)-подключения в `core/ffi/src/lib.rs`, `core/sync/src/journal/mod.rs`, `core/library/src/db/mod.rs`. Старые test-only файлы: `core/ffi/src/r1_4_tests.rs`, `core/ffi/src/r9b_tests.rs`, `core/ffi/src/api/r9e_tests.rs`, `core/ffi/src/api/r9f_tests.rs`, `core/ffi/src/journal_loss_tests.rs`, `core/ffi/src/journal_loss_fixture.rs`; расширение для согласования: `core/ffi/src/r1_5_tests.rs`, `core/ffi/src/r1_12_tests.rs`, только cfg(test)-разделы `core/ffi/src/session.rs`, `core/ffi/src/api/online_api.rs`.
 - **Предлагаемая Rust-реализация после допуска:** `core/ffi/src/session.rs`, новые `core/ffi/src/startup_preflight.rs`, `core/ffi/src/startup_recovery.rs`, `core/ffi/src/lib.rs` только объявления/экспорты; `core/sync/src/journal/store.rs`, `core/sync/src/journal/mod.rs`, новый `core/sync/src/journal/inspect.rs`; `core/library/src/db/mod.rs`, `core/library/src/db/connection.rs`, новый `core/library/src/db/startup_probe.rs`. Общие интерфейсы помещаются в эти модули, зависимости не добавляются молча.
 - **Не трогать:** прежние тесты, код приложения, зависимости, другие документы и main.
@@ -216,7 +219,7 @@ Android держит одно состояние `Inspecting / ChoiceRequired / 
 
 Зависимости: (1) координатор и Astra max согласуют этот исправленный контракт/матрицу/расширения; (2) отдельный первый коммит задачи с новой защитой и проверенным baseline; (3) Astra max проверяет опору до Rust; (4) Sol реализует Rust, независимое Astra max; (5) отдельные Android-задача/тестовая опора и Terra после фиксации FFI; (6) сквозная проверка выбора, фоновых вызовов, backup активного journal и повторной установки; (7) итоговое Astra max. Барьер Rust можно ревьюить отдельно, но выпуск/слияние как завершённого исправления без доступного Android-пути восстановления и сохранённого backup-контракта не допускается.
 
-## Тесты (план; новый коммит ещё не создан)
+## Прежние проверки и план дальнейшего разделения
 
 Ниже все 36 тестов пяти назначенных FFI-файлов и 13 соседних: **49 имён** из основы. Это предложение координатору/Astra max, а не разрешение изменить защиту. Новые названия после разделения фиксируются в отдельном планировочном коммите вместе с тестами; исполнитель их не редактирует.
 
@@ -368,6 +371,7 @@ cd core
 rustfmt --edition 2024 --config newline_style=Auto ffi/src/startup_preflight_fixture.rs ffi/src/startup_preflight_tests.rs
 cargo test --locked --offline -p plinth-ffi --lib startup_preflight_tests::
 rustfmt --edition 2024 --config newline_style=Auto --check ffi/src/startup_preflight_fixture.rs ffi/src/startup_preflight_tests.rs
+cd ..
 git diff --check
 git diff 65026f020429868490599e49609ef6d5d66510d1 -- core/ffi/src/journal_input_fixture.rs core/ffi/src/journal_input_tests.rs core/ffi/src/journal_loss_fixture.rs core/ffi/src/journal_loss_tests.rs core/ffi/src/r1_4_tests.rs core/ffi/src/r9b_tests.rs core/ffi/src/r1_5_tests.rs core/ffi/src/r1_12_tests.rs core/ffi/src/api/r9e_tests.rs core/ffi/src/api/r9f_tests.rs core/ffi/src/session.rs core/ffi/src/api/online_api.rs
 ```
