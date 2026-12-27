@@ -16,6 +16,8 @@ pub mod repo;
 mod sql;
 #[cfg(test)]
 mod startup_probe_tests;
+#[cfg(test)]
+mod startup_probe_wal_tests;
 
 use std::path::PathBuf;
 

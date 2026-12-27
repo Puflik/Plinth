@@ -9,6 +9,8 @@ mod apply;
 mod codec;
 mod doc;
 #[cfg(test)]
+mod inspect_history_tests;
+#[cfg(test)]
 mod inspect_tests;
 pub mod op;
 pub mod op_meta;
