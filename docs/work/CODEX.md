@@ -34,6 +34,30 @@ README описывает выпущенную 0.2.3; текущую работ�
 
 ## Точка продолжения
 
+**27 декабря 2026 года, проверки журнала и SQLite на Linux.** На ноутбуке
+рабочая копия находится в `../Plinth-journal-startup-guard`. Ветка
+`work/journal-startup-guard` опубликована до [задания и отчёта](https://github.com/Puflik/Plinth/blob/d1c99e37ffd60c6c040c16e5757da40d50579ac7/docs/work/journal-startup-guard.md).
+Новая опора — `a1abe98ff37282f92dbceca71740284b4bda235b`.
+Она защищает [15 тестов журнала](https://github.com/Puflik/Plinth/blob/a1abe98ff37282f92dbceca71740284b4bda235b/core/sync/src/journal/inspect_tests.rs),
+[17 тестов SQLite](https://github.com/Puflik/Plinth/blob/a1abe98ff37282f92dbceca71740284b4bda235b/core/library/src/db/startup_probe_tests.rs)
+и оба подключения `#[cfg(test)]`. Предыдущие опоры остаются в силе.
+
+В `core/` повторить `cargo test --locked --offline -p plinth-sync --lib inspect_tests::`
+и `cargo test --locked --offline -p plinth-library --lib startup_probe_tests::`.
+Сборка остановится на отсутствующих `journal::inspect` и `db::startup_probe`
+(E0432). С временными объявлениями вне репозитория сборка и Clippy прошли.
+До первого вызова дошли все 32 теста. Поведение функций пока не проверено.
+[Clippy на GitHub](https://github.com/Puflik/Plinth/actions/runs/52124365872/job/161176359028)
+сообщил о тех же трёх ошибках импорта E0432.
+
+Следующий шаг после проверки лимитов — независимое ревью Astra max
+по [допуску](journal-startup-recheck-20261227.md#допустимый-минимум-следующего-задания-sol)
+и [примерам схем и WAL](journal-schema-pairs-20261227.md). Сверить точные
+ошибки, доказательство поглощения старого хвоста, историю удалений,
+незавершённые зависимости и подтверждённое состояние WAL после RESTART.
+До ревью реализация и слияние не разрешены. Остаются проверки FFI по
+старым схемам, отмена и возобновление после сбоя, экспорт активного журнала.
+
 **27 декабря 2026 года, третий набор.** [Задание](https://github.com/Puflik/Plinth/blob/8a886d540ac56a781d699842cbdd9d5682400e0d/docs/work/journal-startup-guard.md)
 и [18 проверок FFI](https://github.com/Puflik/Plinth/blob/c250c368e8e6be75544724b3e69e335b44756aa4/core/ffi/src/startup_preflight_tests.rs)
 опубликованы в `work/journal-startup-guard`. Ворктри находится в
@@ -47,14 +71,6 @@ README описывает выпущенную 0.2.3; текущую работ�
 `startup_preflight_tests:: -- --test-threads=1`. Исправный вход проходит.
 В M110 вместо выбора ядро создаёт базу и идентификатор. В 16 проверках
 расхождения при совпадающих метках оно меняет базу. [Запуск CI](https://github.com/Puflik/Plinth/actions/runs/52069613988).
-
-Следующий шаг после проверки лимитов — Sol готовит отдельные проверки
-`inspect_journal` и `probe_sqlite` по [допуску Astra](journal-startup-recheck-20261227.md#допустимый-минимум-следующего-задания-sol).
-Сначала зафиксировать ожидаемые ошибки отдельных повреждённых входов.
-Использовать [согласованные образцы и штатный повтор WAL](journal-schema-pairs-20261227.md).
-Ошибки компиляции разрешены только из-за отсутствия двух согласованных API.
-Отдельно остаются проверки FFI для каждой старой схемы, отмена и возобновление
-после сбоя, экспорт активного журнала. До реализации нужно ревью новой защиты.
 
 **27 декабря 2026 года.** [Второй набор тестов запуска](https://github.com/Puflik/Plinth/blob/65026f020429868490599e49609ef6d5d66510d1/docs/work/journal-loss.md#L149)
 опубликован в `work/journal-loss`. Ветка находится в `C:/claude/Plinth-journal-loss`.
