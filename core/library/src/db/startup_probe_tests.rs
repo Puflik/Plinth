@@ -70,7 +70,7 @@ fn expected(liked_y: bool) -> StartupProjection {
                 T::PlaylistEntry,
                 vec![
                     vec![blob(11), blob(10), blob(1), text("80"), V::Integer(110)],
-                    vec![blob(12), blob(10), blob(2), text("c0"), V::Integer(120)],
+                    vec![blob(12), blob(10), blob(2), text("8180"), V::Integer(120)],
                 ],
             ),
             (
@@ -151,7 +151,7 @@ fn prepare(root: &Dir, version: u32) -> (PathBuf, Connection) {
         INSERT INTO track_user VALUES (x'02020202020202020202020202020202',0,4,0,NULL);
         INSERT INTO track_user VALUES (x'01010101010101010101010101010101',1,NULL,1,200);
         INSERT INTO playlist VALUES (x'0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a','Evening','manual',100);
-        INSERT INTO playlist_entry VALUES (x'0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c',x'0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a',x'02020202020202020202020202020202','c0',120);
+        INSERT INTO playlist_entry VALUES (x'0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c',x'0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a',x'02020202020202020202020202020202','8180',120);
         INSERT INTO playlist_entry VALUES (x'0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b',x'0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a',x'01010101010101010101010101010101','80',110);
         INSERT INTO play_event VALUES (x'17171717171717171717171717171717',x'02020202020202020202020202020202',NULL,NULL,300,-60,10000,20000,10000,'unknown',NULL);
         INSERT INTO play_event VALUES (x'14141414141414141414141414141414',x'01010101010101010101010101010101',x'15151515151515151515151515151515',x'16161616161616161616161616161616',200,300,60000,120000,NULL,'headphones',x'02020202020202020202020202020202');
@@ -500,5 +500,38 @@ fn an_existing_scratch_is_an_access_error_and_is_not_reused() {
         f.unchanged(&before);
         assert_eq!(inventory(&scratch), scratch_before);
         assert!(matches!(result, Err(ProbeError::Access)));
+    }
+}
+
+#[test]
+fn a_position_without_its_terminating_byte_is_malformed() {
+    for version in 1..=4 {
+        let f = Fixture::new(version, |conn| {
+            let position: String = conn
+                .query_row(
+                    "SELECT position FROM playlist_entry WHERE id=x'0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(position, "8180", "the negative case starts with a corrected healthy position");
+            assert_eq!(
+                conn.execute(
+                    "UPDATE playlist_entry SET position='c0' WHERE id=x'0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c'",
+                    [],
+                )
+                .unwrap(),
+                1
+            );
+        });
+        let bytes = (f.files.database.clone(), f.files.wal.clone(), f.files.shm.clone());
+        let mut outcomes = Vec::new();
+        for attempt in 0..2 {
+            outcomes.push(probe_sqlite(&f.files, &f.root.0.join(format!("bad-position-{attempt}"))));
+            f.unchanged(&bytes);
+        }
+        for outcome in outcomes {
+            assert!(matches!(outcome, Err(ProbeError::Malformed)), "c0 requires the exact Malformed error");
+        }
     }
 }
