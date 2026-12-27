@@ -31,6 +31,10 @@ mod r1_5_tests;
 mod r9b_tests;
 mod session;
 #[cfg(test)]
+mod startup_preflight_fixture;
+#[cfg(test)]
+mod startup_preflight_tests;
+#[cfg(test)]
 mod testing;
 mod types;
 
