@@ -14,6 +14,8 @@ mod r1_5_tests;
 mod r9g_tests;
 pub mod repo;
 mod sql;
+#[cfg(test)]
+mod startup_probe_tests;
 
 use std::path::PathBuf;
 
