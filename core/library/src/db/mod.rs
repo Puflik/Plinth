@@ -1,6 +1,7 @@
 //! Хранилище библиотеки на SQLite (B2). Об FFI не знает; вызовы
 //! блокирующие, соединение одно на базу.
 
+pub mod startup_probe;
 mod aside;
 mod backup;
 mod codes;
