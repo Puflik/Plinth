@@ -22,10 +22,10 @@
 | 14 | Производительность и ресурсы | [14-performance.md](14-performance.md) | 35 | 1832 |
 | 15 | Тестирование, CI и качество | [15-testing.md](15-testing.md) | 49 | 2405 |
 | 16 | Сообщество и поддержка | [16-community.md](16-community.md) | 37 | 1763 |
-| 17 | Надёжность, безопасность и эксплуатация | [17-reliability.md](17-reliability.md) | 206 | 12080 |
+| 17 | Надёжность, безопасность и эксплуатация | [17-reliability.md](17-reliability.md) | 216 | 14831 |
 | 18 | Таблица решений и умолчаний | [18-decisions-table.md](18-decisions-table.md) | 41 | 2200 |
 | 19 | Полный реестр фич | [19-feature-registry.md](19-feature-registry.md) | 168 | 5142 |
-| 20 | Дорожная карта | [20-roadmap.md](20-roadmap.md) | 302 | 20142 |
+| 20 | Дорожная карта | [20-roadmap.md](20-roadmap.md) | 309 | 20653 |
 | 21 | Распространение | [21-distribution.md](21-distribution.md) | 16 | 827 |
 | 22 | Правовые границы | [22-legal.md](22-legal.md) | 36 | 1611 |
 | 23 | Ресурсы и оценка | [23-estimates.md](23-estimates.md) | 34 | 1257 |
@@ -33,7 +33,7 @@
 | 25 | Критерии готовности | [25-readiness.md](25-readiness.md) | 36 | 1615 |
 | 26 | Открытые вопросы | [26-open-questions.md](26-open-questions.md) | 85 | 6001 |
 | 27 | Глоссарий | [27-glossary.md](27-glossary.md) | 20 | 1344 |
-| | **Итого по таблице** | | **2415** | **133486** |
+| | **Итого по таблице** | | **2432** | **136748** |
 
 ## Как читать
 
