@@ -250,3 +250,349 @@ fn an_uncommitted_spill_with_shm_keeps_the_latest_committed_like_in_both_directi
         Fixture::current_wal(final_like, true, true).accepts(final_like);
     }
 }
+
+#[test]
+fn a_changed_first_salt_in_the_first_committed_current_frame_is_malformed() {
+    let mut outcomes = Vec::new();
+    for final_like in [false, true] {
+        let mut f = Fixture::current_wal(final_like, false, false);
+        let verify_chain = |bytes: &[u8]| {
+            let little = match be32(&bytes[..4]) {
+                0x377f0682 => true,
+                0x377f0683 => false,
+                magic => panic!("unexpected SQLite WAL magic {magic:x}"),
+            };
+            let stride = 24 + be32(&bytes[8..12]);
+            assert_eq!((bytes.len() - 32) % stride, 0);
+            let mut sum = [0_u32; 2];
+            let mut feed = |part: &[u8]| {
+                assert_eq!(part.len() % 8, 0);
+                for pair in part.chunks_exact(8) {
+                    let word = |b: &[u8]| {
+                        if little {
+                            u32::from_le_bytes(b.try_into().unwrap())
+                        } else {
+                            u32::from_be_bytes(b.try_into().unwrap())
+                        }
+                    };
+                    sum[0] = sum[0].wrapping_add(word(&pair[..4])).wrapping_add(sum[1]);
+                    sum[1] = sum[1].wrapping_add(word(&pair[4..])).wrapping_add(sum[0]);
+                }
+                sum
+            };
+            let header_sum = feed(&bytes[..24]);
+            assert_eq!(header_sum, [be32(&bytes[24..28]) as u32, be32(&bytes[28..32]) as u32]);
+            for frame in bytes[32..].chunks_exact(stride) {
+                assert_ne!(be32(&frame[..4]), 0, "every page number is preserved");
+                assert_ne!(be32(&frame[4..8]), 0, "every fixture frame is committed");
+                feed(&frame[..8]);
+                let frame_sum = feed(&frame[24..]);
+                assert_eq!(frame_sum, [be32(&frame[16..20]) as u32, be32(&frame[20..24]) as u32]);
+            }
+        };
+        let healthy = f.files.wal.as_ref().unwrap().clone();
+        verify_chain(&healthy);
+        assert!(f.files.shm.is_none());
+        let offset = 40 + 0;
+        let wal = f.files.wal.as_mut().unwrap();
+        wal[offset] ^= 1;
+        assert_eq!(wal.len(), healthy.len());
+        assert_eq!(&wal[..offset], &healthy[..offset]);
+        assert_eq!(&wal[offset + 1..], &healthy[offset + 1..]);
+        assert_eq!(wal[offset] ^ healthy[offset], 1);
+        assert_eq!(&wal[..32], &healthy[..32], "the entire WAL header is unchanged");
+        verify_chain(wal);
+        fs::write(f.source.join("library.db-wal"), wal).unwrap();
+        f.before = inventory(&f.source);
+        let bytes = (f.files.database.clone(), f.files.wal.clone(), f.files.shm.clone());
+        for attempt in 0..2 {
+            let outcome = probe_sqlite(&f.files, &f.root.0.join(format!("bad-salt-{attempt}")));
+            f.unchanged(&bytes);
+            eprintln!(
+                "liked={final_like}, attempt={attempt}, returned_ok={}, exact_malformed={}, old_projection={}",
+                outcome.is_ok(),
+                matches!(&outcome, Err(ProbeError::Malformed)),
+                matches!(&outcome, Ok(probe) if probe.projection == expected(!final_like))
+            );
+            outcomes.push((final_like, attempt, outcome));
+        }
+    }
+    for (final_like, attempt, outcome) in outcomes {
+        assert!(
+            matches!(outcome, Err(ProbeError::Malformed)),
+            "salt-only corruption requires exact Malformed: liked={final_like}, attempt={attempt}"
+        );
+    }
+}
+
+#[test]
+fn a_changed_second_salt_in_the_first_committed_current_frame_is_malformed() {
+    let mut outcomes = Vec::new();
+    for final_like in [false, true] {
+        let mut f = Fixture::current_wal(final_like, false, false);
+        let verify_chain = |bytes: &[u8]| {
+            let little = match be32(&bytes[..4]) {
+                0x377f0682 => true,
+                0x377f0683 => false,
+                magic => panic!("unexpected SQLite WAL magic {magic:x}"),
+            };
+            let stride = 24 + be32(&bytes[8..12]);
+            assert_eq!((bytes.len() - 32) % stride, 0);
+            let mut sum = [0_u32; 2];
+            let mut feed = |part: &[u8]| {
+                assert_eq!(part.len() % 8, 0);
+                for pair in part.chunks_exact(8) {
+                    let word = |b: &[u8]| {
+                        if little {
+                            u32::from_le_bytes(b.try_into().unwrap())
+                        } else {
+                            u32::from_be_bytes(b.try_into().unwrap())
+                        }
+                    };
+                    sum[0] = sum[0].wrapping_add(word(&pair[..4])).wrapping_add(sum[1]);
+                    sum[1] = sum[1].wrapping_add(word(&pair[4..])).wrapping_add(sum[0]);
+                }
+                sum
+            };
+            let header_sum = feed(&bytes[..24]);
+            assert_eq!(header_sum, [be32(&bytes[24..28]) as u32, be32(&bytes[28..32]) as u32]);
+            for frame in bytes[32..].chunks_exact(stride) {
+                assert_ne!(be32(&frame[..4]), 0, "every page number is preserved");
+                assert_ne!(be32(&frame[4..8]), 0, "every fixture frame is committed");
+                feed(&frame[..8]);
+                let frame_sum = feed(&frame[24..]);
+                assert_eq!(frame_sum, [be32(&frame[16..20]) as u32, be32(&frame[20..24]) as u32]);
+            }
+        };
+        let healthy = f.files.wal.as_ref().unwrap().clone();
+        verify_chain(&healthy);
+        assert!(f.files.shm.is_none());
+        let offset = 40 + 4;
+        let wal = f.files.wal.as_mut().unwrap();
+        wal[offset] ^= 1;
+        assert_eq!(wal.len(), healthy.len());
+        assert_eq!(&wal[..offset], &healthy[..offset]);
+        assert_eq!(&wal[offset + 1..], &healthy[offset + 1..]);
+        assert_eq!(wal[offset] ^ healthy[offset], 1);
+        assert_eq!(&wal[..32], &healthy[..32], "the entire WAL header is unchanged");
+        verify_chain(wal);
+        fs::write(f.source.join("library.db-wal"), wal).unwrap();
+        f.before = inventory(&f.source);
+        let bytes = (f.files.database.clone(), f.files.wal.clone(), f.files.shm.clone());
+        for attempt in 0..2 {
+            let outcome = probe_sqlite(&f.files, &f.root.0.join(format!("bad-salt-{attempt}")));
+            f.unchanged(&bytes);
+            eprintln!(
+                "liked={final_like}, attempt={attempt}, returned_ok={}, exact_malformed={}, old_projection={}",
+                outcome.is_ok(),
+                matches!(&outcome, Err(ProbeError::Malformed)),
+                matches!(&outcome, Ok(probe) if probe.projection == expected(!final_like))
+            );
+            outcomes.push((final_like, attempt, outcome));
+        }
+    }
+    for (final_like, attempt, outcome) in outcomes {
+        assert!(
+            matches!(outcome, Err(ProbeError::Malformed)),
+            "salt-only corruption requires exact Malformed: liked={final_like}, attempt={attempt}"
+        );
+    }
+}
+
+#[test]
+fn a_changed_first_salt_in_a_committed_frame_after_a_valid_current_prefix_is_malformed() {
+    let mut outcomes = Vec::new();
+    for final_like in [false, true] {
+        let mut f = Fixture::current_wal(final_like, false, false);
+        let build = f.root.0.join("extended-current.db");
+        fs::write(&build, &f.files.database).unwrap();
+        fs::write(f.root.0.join("extended-current.db-wal"), f.files.wal.as_ref().unwrap()).unwrap();
+        let conn = Connection::open(&build).unwrap();
+        conn.execute_batch("PRAGMA wal_autocheckpoint=0; PRAGMA synchronous=FULL;").unwrap();
+        set_like(&conn, !final_like);
+        set_like(&conn, final_like);
+        let extended = fs::read(f.root.0.join("extended-current.db-wal")).unwrap();
+        assert_eq!(&extended[..f.files.wal.as_ref().unwrap().len()], f.files.wal.as_ref().unwrap());
+        let stride = 24 + be32(&extended[8..12]);
+        assert_eq!(extended.len(), 32 + 3 * stride, "two committed frames precede the damaged third frame");
+        assert_eq!(fs::read(&build).unwrap(), f.files.database, "the main file remains the old state");
+        let healthy = f.root.0.join("extended-healthy-proof.db");
+        fs::write(&healthy, &f.files.database).unwrap();
+        fs::write(f.root.0.join("extended-healthy-proof.db-wal"), &extended).unwrap();
+        assert_eq!(liked(&healthy), final_like);
+        let prefix = f.root.0.join("prefix-only-proof.db");
+        fs::write(&prefix, &f.files.database).unwrap();
+        fs::write(f.root.0.join("prefix-only-proof.db-wal"), &extended[..32 + 2 * stride]).unwrap();
+        assert_eq!(liked(&prefix), !final_like, "the intact committed prefix has the opposite value");
+        for frame in extended[32..].chunks_exact(stride) {
+            assert_eq!(&frame[8..16], &extended[16..24], "all frames belong to the current generation");
+        }
+        f.files.wal = Some(extended);
+        drop(conn);
+        let verify_chain = |bytes: &[u8]| {
+            let little = match be32(&bytes[..4]) {
+                0x377f0682 => true,
+                0x377f0683 => false,
+                magic => panic!("unexpected SQLite WAL magic {magic:x}"),
+            };
+            let stride = 24 + be32(&bytes[8..12]);
+            assert_eq!((bytes.len() - 32) % stride, 0);
+            let mut sum = [0_u32; 2];
+            let mut feed = |part: &[u8]| {
+                assert_eq!(part.len() % 8, 0);
+                for pair in part.chunks_exact(8) {
+                    let word = |b: &[u8]| {
+                        if little {
+                            u32::from_le_bytes(b.try_into().unwrap())
+                        } else {
+                            u32::from_be_bytes(b.try_into().unwrap())
+                        }
+                    };
+                    sum[0] = sum[0].wrapping_add(word(&pair[..4])).wrapping_add(sum[1]);
+                    sum[1] = sum[1].wrapping_add(word(&pair[4..])).wrapping_add(sum[0]);
+                }
+                sum
+            };
+            let header_sum = feed(&bytes[..24]);
+            assert_eq!(header_sum, [be32(&bytes[24..28]) as u32, be32(&bytes[28..32]) as u32]);
+            for frame in bytes[32..].chunks_exact(stride) {
+                assert_ne!(be32(&frame[..4]), 0, "every page number is preserved");
+                assert_ne!(be32(&frame[4..8]), 0, "every fixture frame is committed");
+                feed(&frame[..8]);
+                let frame_sum = feed(&frame[24..]);
+                assert_eq!(frame_sum, [be32(&frame[16..20]) as u32, be32(&frame[20..24]) as u32]);
+            }
+        };
+        let healthy = f.files.wal.as_ref().unwrap().clone();
+        verify_chain(&healthy);
+        assert!(f.files.shm.is_none());
+        let offset = 32 + 2 * (24 + be32(&healthy[8..12])) + 8 + 0;
+        let wal = f.files.wal.as_mut().unwrap();
+        wal[offset] ^= 1;
+        assert_eq!(wal.len(), healthy.len());
+        assert_eq!(&wal[..offset], &healthy[..offset]);
+        assert_eq!(&wal[offset + 1..], &healthy[offset + 1..]);
+        assert_eq!(wal[offset] ^ healthy[offset], 1);
+        assert_eq!(&wal[..32], &healthy[..32], "the entire WAL header is unchanged");
+        verify_chain(wal);
+        fs::write(f.source.join("library.db-wal"), wal).unwrap();
+        f.before = inventory(&f.source);
+        let bytes = (f.files.database.clone(), f.files.wal.clone(), f.files.shm.clone());
+        for attempt in 0..2 {
+            let outcome = probe_sqlite(&f.files, &f.root.0.join(format!("bad-salt-{attempt}")));
+            f.unchanged(&bytes);
+            eprintln!(
+                "liked={final_like}, attempt={attempt}, returned_ok={}, exact_malformed={}, old_projection={}",
+                outcome.is_ok(),
+                matches!(&outcome, Err(ProbeError::Malformed)),
+                matches!(&outcome, Ok(probe) if probe.projection == expected(!final_like))
+            );
+            outcomes.push((final_like, attempt, outcome));
+        }
+    }
+    for (final_like, attempt, outcome) in outcomes {
+        assert!(
+            matches!(outcome, Err(ProbeError::Malformed)),
+            "salt-only corruption requires exact Malformed: liked={final_like}, attempt={attempt}"
+        );
+    }
+}
+
+#[test]
+fn a_changed_second_salt_in_a_committed_frame_after_a_valid_current_prefix_is_malformed() {
+    let mut outcomes = Vec::new();
+    for final_like in [false, true] {
+        let mut f = Fixture::current_wal(final_like, false, false);
+        let build = f.root.0.join("extended-current.db");
+        fs::write(&build, &f.files.database).unwrap();
+        fs::write(f.root.0.join("extended-current.db-wal"), f.files.wal.as_ref().unwrap()).unwrap();
+        let conn = Connection::open(&build).unwrap();
+        conn.execute_batch("PRAGMA wal_autocheckpoint=0; PRAGMA synchronous=FULL;").unwrap();
+        set_like(&conn, !final_like);
+        set_like(&conn, final_like);
+        let extended = fs::read(f.root.0.join("extended-current.db-wal")).unwrap();
+        assert_eq!(&extended[..f.files.wal.as_ref().unwrap().len()], f.files.wal.as_ref().unwrap());
+        let stride = 24 + be32(&extended[8..12]);
+        assert_eq!(extended.len(), 32 + 3 * stride, "two committed frames precede the damaged third frame");
+        assert_eq!(fs::read(&build).unwrap(), f.files.database, "the main file remains the old state");
+        let healthy = f.root.0.join("extended-healthy-proof.db");
+        fs::write(&healthy, &f.files.database).unwrap();
+        fs::write(f.root.0.join("extended-healthy-proof.db-wal"), &extended).unwrap();
+        assert_eq!(liked(&healthy), final_like);
+        let prefix = f.root.0.join("prefix-only-proof.db");
+        fs::write(&prefix, &f.files.database).unwrap();
+        fs::write(f.root.0.join("prefix-only-proof.db-wal"), &extended[..32 + 2 * stride]).unwrap();
+        assert_eq!(liked(&prefix), !final_like, "the intact committed prefix has the opposite value");
+        for frame in extended[32..].chunks_exact(stride) {
+            assert_eq!(&frame[8..16], &extended[16..24], "all frames belong to the current generation");
+        }
+        f.files.wal = Some(extended);
+        drop(conn);
+        let verify_chain = |bytes: &[u8]| {
+            let little = match be32(&bytes[..4]) {
+                0x377f0682 => true,
+                0x377f0683 => false,
+                magic => panic!("unexpected SQLite WAL magic {magic:x}"),
+            };
+            let stride = 24 + be32(&bytes[8..12]);
+            assert_eq!((bytes.len() - 32) % stride, 0);
+            let mut sum = [0_u32; 2];
+            let mut feed = |part: &[u8]| {
+                assert_eq!(part.len() % 8, 0);
+                for pair in part.chunks_exact(8) {
+                    let word = |b: &[u8]| {
+                        if little {
+                            u32::from_le_bytes(b.try_into().unwrap())
+                        } else {
+                            u32::from_be_bytes(b.try_into().unwrap())
+                        }
+                    };
+                    sum[0] = sum[0].wrapping_add(word(&pair[..4])).wrapping_add(sum[1]);
+                    sum[1] = sum[1].wrapping_add(word(&pair[4..])).wrapping_add(sum[0]);
+                }
+                sum
+            };
+            let header_sum = feed(&bytes[..24]);
+            assert_eq!(header_sum, [be32(&bytes[24..28]) as u32, be32(&bytes[28..32]) as u32]);
+            for frame in bytes[32..].chunks_exact(stride) {
+                assert_ne!(be32(&frame[..4]), 0, "every page number is preserved");
+                assert_ne!(be32(&frame[4..8]), 0, "every fixture frame is committed");
+                feed(&frame[..8]);
+                let frame_sum = feed(&frame[24..]);
+                assert_eq!(frame_sum, [be32(&frame[16..20]) as u32, be32(&frame[20..24]) as u32]);
+            }
+        };
+        let healthy = f.files.wal.as_ref().unwrap().clone();
+        verify_chain(&healthy);
+        assert!(f.files.shm.is_none());
+        let offset = 32 + 2 * (24 + be32(&healthy[8..12])) + 8 + 4;
+        let wal = f.files.wal.as_mut().unwrap();
+        wal[offset] ^= 1;
+        assert_eq!(wal.len(), healthy.len());
+        assert_eq!(&wal[..offset], &healthy[..offset]);
+        assert_eq!(&wal[offset + 1..], &healthy[offset + 1..]);
+        assert_eq!(wal[offset] ^ healthy[offset], 1);
+        assert_eq!(&wal[..32], &healthy[..32], "the entire WAL header is unchanged");
+        verify_chain(wal);
+        fs::write(f.source.join("library.db-wal"), wal).unwrap();
+        f.before = inventory(&f.source);
+        let bytes = (f.files.database.clone(), f.files.wal.clone(), f.files.shm.clone());
+        for attempt in 0..2 {
+            let outcome = probe_sqlite(&f.files, &f.root.0.join(format!("bad-salt-{attempt}")));
+            f.unchanged(&bytes);
+            eprintln!(
+                "liked={final_like}, attempt={attempt}, returned_ok={}, exact_malformed={}, old_projection={}",
+                outcome.is_ok(),
+                matches!(&outcome, Err(ProbeError::Malformed)),
+                matches!(&outcome, Ok(probe) if probe.projection == expected(!final_like))
+            );
+            outcomes.push((final_like, attempt, outcome));
+        }
+    }
+    for (final_like, attempt, outcome) in outcomes {
+        assert!(
+            matches!(outcome, Err(ProbeError::Malformed)),
+            "salt-only corruption requires exact Malformed: liked={final_like}, attempt={attempt}"
+        );
+    }
+}

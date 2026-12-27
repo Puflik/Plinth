@@ -16,7 +16,7 @@
 - **Следующий исполнитель:** `gpt-6.1-sol`, effort `high`, после независимого
   чтения плана Astra `max`; допуск пока не получен.
 - **Опора защиты:** историческая `625a0cd917b1b67220c7406e0d3c4a69c5bfc19d`;
-  полный SHA первой коррекции записывается перед вторым этапом.
+  первая коррекция: `90ac897d55ef79c886abf7bfd7c68e1f24eea9e1`.
 
 ### Цель и два отдельных этапа
 
@@ -124,6 +124,108 @@ README, роли, TEMPLATE, CODEX:35–62, новый отчёт Astra и нуж
 Один запуск Cargo из корня с `--manifest-path` отклонён Rust 1.96
 (проект требует 1.98); рабочий прогон выполнен из core штатным toolchain.
 Полный SHA этого отдельного коммита будет записан во втором этапе.
+
+### Отчёт планировщика: защита R1–R3
+
+Опора первой коррекции: **`90ac897d55ef79c886abf7bfd7c68e1f24eea9e1`**.
+Production и подключения остаются на `876ac09dbb0f9850dd7fcd08d1b4e8654e87906c`.
+Далее добавляются четыре независимых salt-теста: обе половины первого кадра
+и обе половины кадра после правильного префикса, каждый в обоих направлениях
+liked и с двумя вызовами. Все изменения — ровно один байт, без SHM.
+
+Для R2 отдельные образцы: удалённые PK `track_user`, `block_entry`, `meta`,
+`scan_file`; обратный порядок составного PK `block_entry`; отсутствующий NOT NULL
+у `track_user.liked` и `scan_file.folder`. Во всех случаях правильные строки,
+имена/типы/остальные table_info и user_version независимо сохраняются.
+Ожидание каждого — точный `ProbeError::Malformed`, повтор и неизменность.
+
+Для R3 четыре теста противоположной компоненты: map-корни как sequence,
+array-корни как map, каждый в snapshot v2 и tail v1. Проверяются все девять
+map-корней и оба array-корня, независимый decode/apply, видимый элемент,
+пустая выбранная domain-компонента и отсутствие pending. Все входы
+передаются дважды; результат каждого образца собирается до утверждений,
+чтобы первый RED не маскировал остальные. Положительный контроль прежнего
+формата проверяет полный domain/state/history как snapshot и как tail.
+Первый полный прогон компилируется и подтверждает ожидаемые 15 RED:
+library 285 passed / 11 failed; sync 112 passed / 4 failed. Все независимые
+предусловия прошли; отказы достигнуты на конечном требовании точного Malformed.
+Для R3 каждый из 11 корней в обоих форматах дважды принят как `Ok`,
+`JournalState::default()`, счётчики unreadable/pending равны нулю; гипотеза Astra
+подтвердилась runtime, раннего отказа Yrs нет. Добавлен только диагностический
+вывод новых R1/R2 для точной регистрации всех направлений и обоих вызовов.
+Финальный полный прогон и поимённый список дописываются ниже.
+
+### Окончательный RED и сохранность, 2026-12-28
+
+Фактически использованы `gpt-6.1-sol`, effort `xhigh`, без замены модели
+и без подагентов. Команда из core:
+`cargo test --locked --offline --lib -p plinth-library -p plinth-sync --no-fail-fast`.
+Два полных прогона дали одинаковые ожидаемые результаты, exit 101:
+**library 285 passed / 11 failed; sync 112 passed / 4 failed; ignored 0**.
+Второй запуск выполнен после добавления диагностического вывода только новых
+R1/R2, чтобы проверить оба направления и все повторы. Production не изменялась.
+
+Поимённые ожидаемые падения (каждое достигло конечного Malformed-утверждения,
+а не провала сборки или независимого предусловия):
+
+- `db::startup_probe_tests::a_block_entry_with_reversed_primary_key_components_is_malformed`.
+- `db::startup_probe_tests::a_block_entry_without_its_composite_primary_key_is_malformed`.
+- `db::startup_probe_tests::a_meta_table_without_its_primary_key_is_malformed`.
+- `db::startup_probe_tests::a_scan_file_without_its_primary_key_is_malformed`.
+- `db::startup_probe_tests::a_scan_file_without_required_folder_nullability_is_malformed`.
+- `db::startup_probe_tests::a_track_user_without_its_primary_key_is_malformed`.
+- `db::startup_probe_tests::a_track_user_without_required_like_nullability_is_malformed`.
+- `db::startup_probe_wal_tests::a_changed_first_salt_in_a_committed_frame_after_a_valid_current_prefix_is_malformed`.
+- `db::startup_probe_wal_tests::a_changed_first_salt_in_the_first_committed_current_frame_is_malformed`.
+- `db::startup_probe_wal_tests::a_changed_second_salt_in_a_committed_frame_after_a_valid_current_prefix_is_malformed`.
+- `db::startup_probe_wal_tests::a_changed_second_salt_in_the_first_committed_current_frame_is_malformed`.
+- `journal::inspect_tests::map_components_in_known_array_roots_in_snapshot_v2_are_malformed`.
+- `journal::inspect_tests::map_components_in_known_array_roots_in_tail_v1_are_malformed`.
+- `journal::inspect_tests::sequence_components_in_known_map_roots_in_snapshot_v2_are_malformed`.
+- `journal::inspect_tests::sequence_components_in_known_map_roots_in_tail_v1_are_malformed`.
+
+Фактические ответы R1: все **16** вызовов (4 теста × оба liked × два повтора)
+вернули `Ok` с `expected(!final_like)`, то есть прежним значением, вместо
+`ProbeError::Malformed`. В первых кадрах отдельно изменены смещения 40/44;
+после префикса — соответствующие половины salt третьего текущего кадра.
+SQLite на независимых копиях подтвердил main и здоровый WAL; отдельная копия
+префикса подтвердила его прежнее значение. Независимая checksum-цепочка до/после
+порчи прошла, размеры/page/commit и все остальные байты сохранены, SHM нет.
+
+Фактические ответы R2: все **14** вызовов семи дефектов схемы вернули `Ok`
+вместо `ProbeError::Malformed`. Независимые SQL-проверки PK-порядка,
+имён/типов/nullability/default/cid, строк, user_version и table/STRICT прошли.
+В двух отдельных NOT NULL-образцах изменено исключительно требуемое ограничение;
+PK и остальные поля table_info сохранены. Здоровые схемы 1–4 проходят.
+
+Фактические ответы R3: все **44** вызова (11 корней × два формата × повтор)
+вернули `Ok` вместо `InspectError::Malformed`. Sequence в `likes`, `ratings`,
+`playlists`, `entries`, `subscriptions`, `blocks`, `settings`, `passports`,
+`superseded` и map-slot в `plays`, `decisions` действительно видны через
+противоположное представление после независимого decode/apply v1/v2.
+Выбранная domain-компонента пуста; `JournalState::default()`, unreadable 0,
+pending updates/deletes 0. PLNJ/CRC проверены. Вывод Astra F3 подтверждён
+во всех предложенных ориентациях и форматах; Yrs раньше их не отклонил.
+Новый здоровый контроль обоих форматов прошёл с полным domain/state/history.
+
+После каждого вызова R1/R2 проверены память и полный inventory источников;
+R3 проверяет неизменность всех переданных байтов. Все прежние 39 тестов,
+отдельный новый `c0` и здоровый новый контроль проходят. RESTART, spill,
+checksum/payload, неполные данные и исходные I1–I3 сохранены и проходят.
+
+`rustfmt --edition 2024 --check library/src/db/startup_probe_tests.rs library/src/db/startup_probe_wal_tests.rs sync/src/journal/inspect_tests.rs`
+из core — exit 0. `git diff --check` — exit 0. Префиксы всех трёх изменённых
+Rust-файлов совпадают побайтово с первой коррекцией; относительно `625a0cd`
+отличаются исключительно два разрешённых литерала и новые конечные тесты.
+`inspect_history_tests.rs` сохранён побайтово, production и подключения
+не изменены. Diff после основы включает ровно задание и три тестовых файла.
+
+Общий fmt/clippy не повторялись в подготовке: прежние замечания реализации
+остаются следующему исполнителю в разрешённых production-файлах. fault injection,
+интеграция открытия и выпуск не выполнялись. План и новую опору защиты должен
+независимо проверить Astra max до исправления production; текущий код не принят.
+Второй коммит включает этот отчёт и новые тесты; полный SHA передаётся
+координатору после создания и публикации рабочей ветки.
 
 ## Реализация двух функций инспекции, 2026-12-27
 

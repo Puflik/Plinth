@@ -526,3 +526,238 @@ fn unapplied_delete_dependencies_are_incomplete() {
     rejects(Some(&snapshot(0, &[])), Some(&tail(0, &[deletion])), "Incomplete");
     rejects(Some(&snapshot(1, &encoded(&check))), None, "Incomplete");
 }
+
+#[test]
+fn sequence_components_in_known_map_roots_in_snapshot_v2_are_malformed() {
+    let mut outcomes = Vec::new();
+    for root in
+        ["likes", "ratings", "playlists", "entries", "subscriptions", "blocks", "settings", "passports", "superseded"]
+    {
+        let doc = Doc::with_client_id(125);
+        let opposite = doc.get_or_insert_array(root);
+        let update = {
+            let mut txn = doc.transact_mut();
+            opposite.push_back(&mut txn, Any::Buffer(Arc::from(vec![0_u8])));
+            txn.encode_update_v1()
+        };
+        let payload = encoded(&doc);
+        let decoded = Update::decode_v2(&payload).unwrap();
+        assert!(!update.is_empty());
+        let independent = Doc::with_client_id(126);
+        let domain = Roots::new(&independent);
+        independent.transact_mut().apply_update(decoded).unwrap();
+        let map = independent.get_or_insert_map(root);
+        let array = independent.get_or_insert_array(root);
+        {
+            let txn = independent.transact();
+            assert_eq!(array.len(&txn), 1, "the opposite sequence component is visible: {root}");
+            assert_eq!(map.len(&txn), 0, "the selected map component is empty: {root}");
+            assert!(txn.store().pending_update().is_none());
+            assert!(txn.store().pending_ds().is_none());
+            assert_eq!(domain.state(&txn), JournalState::default(), "tolerant domain reading misses the component");
+        }
+        let snapshot_bytes = snapshot(1, &payload);
+        assert_eq!(&snapshot_bytes[..HEADER], &header(b'S', 1));
+        assert_eq!(&snapshot_bytes[HEADER..HEADER + 4], &crc32fast::hash(&payload).to_le_bytes());
+        let before = snapshot_bytes.clone();
+        for attempt in 0..2 {
+            let outcome = inspect_journal(JournalInput { snapshot: Some(&snapshot_bytes), tail: None });
+            assert_eq!(snapshot_bytes, before);
+            let actual = match outcome {
+                Ok(inspection) => {
+                    assert_eq!(inspection.state, JournalState::default());
+                    assert_eq!(
+                        (inspection.unreadable_records, inspection.pending_updates, inspection.pending_deletes),
+                        (0, 0, 0)
+                    );
+                    "Ok"
+                }
+                Err(error) => error_name(&error),
+            };
+            eprintln!("root={root}, attempt={attempt}, actual={actual}");
+            outcomes.push((root, attempt, actual));
+        }
+    }
+    for (root, attempt, actual) in outcomes {
+        assert_eq!(actual, "Malformed", "known root {root} has an unread component, attempt={attempt}");
+    }
+}
+
+#[test]
+fn sequence_components_in_known_map_roots_in_tail_v1_are_malformed() {
+    let mut outcomes = Vec::new();
+    for root in
+        ["likes", "ratings", "playlists", "entries", "subscriptions", "blocks", "settings", "passports", "superseded"]
+    {
+        let doc = Doc::with_client_id(125);
+        let opposite = doc.get_or_insert_array(root);
+        let update = {
+            let mut txn = doc.transact_mut();
+            opposite.push_back(&mut txn, Any::Buffer(Arc::from(vec![0_u8])));
+            txn.encode_update_v1()
+        };
+        let decoded = Update::decode_v1(&update).unwrap();
+        let independent = Doc::with_client_id(126);
+        let domain = Roots::new(&independent);
+        independent.transact_mut().apply_update(decoded).unwrap();
+        let map = independent.get_or_insert_map(root);
+        let array = independent.get_or_insert_array(root);
+        {
+            let txn = independent.transact();
+            assert_eq!(array.len(&txn), 1, "the opposite sequence component is visible: {root}");
+            assert_eq!(map.len(&txn), 0, "the selected map component is empty: {root}");
+            assert!(txn.store().pending_update().is_none());
+            assert!(txn.store().pending_ds().is_none());
+            assert_eq!(domain.state(&txn), JournalState::default(), "tolerant domain reading misses the component");
+        }
+        let snapshot_bytes = snapshot(0, &encoded(&Doc::new()));
+        let tail_bytes = tail(0, &[update.clone()]);
+        assert_eq!(&tail_bytes[..HEADER], &header(b'T', 0));
+        assert_eq!(&tail_bytes[HEADER..HEADER + 4], &u32::try_from(update.len()).unwrap().to_le_bytes());
+        assert_eq!(&tail_bytes[HEADER + 4..HEADER + 8], &crc32fast::hash(&update).to_le_bytes());
+        let before = (snapshot_bytes.clone(), tail_bytes.clone());
+        for attempt in 0..2 {
+            let outcome = inspect_journal(JournalInput { snapshot: Some(&snapshot_bytes), tail: Some(&tail_bytes) });
+            assert_eq!((&snapshot_bytes, &tail_bytes), (&before.0, &before.1));
+            let actual = match outcome {
+                Ok(inspection) => {
+                    assert_eq!(inspection.state, JournalState::default());
+                    assert_eq!(
+                        (inspection.unreadable_records, inspection.pending_updates, inspection.pending_deletes),
+                        (0, 0, 0)
+                    );
+                    "Ok"
+                }
+                Err(error) => error_name(&error),
+            };
+            eprintln!("root={root}, attempt={attempt}, actual={actual}");
+            outcomes.push((root, attempt, actual));
+        }
+    }
+    for (root, attempt, actual) in outcomes {
+        assert_eq!(actual, "Malformed", "known root {root} has an unread component, attempt={attempt}");
+    }
+}
+
+#[test]
+fn map_components_in_known_array_roots_in_snapshot_v2_are_malformed() {
+    let mut outcomes = Vec::new();
+    for root in ["plays", "decisions"] {
+        let doc = Doc::with_client_id(125);
+        let opposite = doc.get_or_insert_map(root);
+        let update = {
+            let mut txn = doc.transact_mut();
+            opposite.insert(&mut txn, "misplaced", Any::Buffer(Arc::from(vec![0_u8])));
+            txn.encode_update_v1()
+        };
+        let payload = encoded(&doc);
+        let decoded = Update::decode_v2(&payload).unwrap();
+        assert!(!update.is_empty());
+        let independent = Doc::with_client_id(126);
+        let domain = Roots::new(&independent);
+        independent.transact_mut().apply_update(decoded).unwrap();
+        let map = independent.get_or_insert_map(root);
+        let array = independent.get_or_insert_array(root);
+        {
+            let txn = independent.transact();
+            assert_eq!(map.len(&txn), 1, "the opposite map component is visible: {root}");
+            assert_eq!(array.len(&txn), 0, "the selected sequence component is empty: {root}");
+            assert!(txn.store().pending_update().is_none());
+            assert!(txn.store().pending_ds().is_none());
+            assert_eq!(domain.state(&txn), JournalState::default(), "tolerant domain reading misses the component");
+        }
+        let snapshot_bytes = snapshot(1, &payload);
+        assert_eq!(&snapshot_bytes[..HEADER], &header(b'S', 1));
+        assert_eq!(&snapshot_bytes[HEADER..HEADER + 4], &crc32fast::hash(&payload).to_le_bytes());
+        let before = snapshot_bytes.clone();
+        for attempt in 0..2 {
+            let outcome = inspect_journal(JournalInput { snapshot: Some(&snapshot_bytes), tail: None });
+            assert_eq!(snapshot_bytes, before);
+            let actual = match outcome {
+                Ok(inspection) => {
+                    assert_eq!(inspection.state, JournalState::default());
+                    assert_eq!(
+                        (inspection.unreadable_records, inspection.pending_updates, inspection.pending_deletes),
+                        (0, 0, 0)
+                    );
+                    "Ok"
+                }
+                Err(error) => error_name(&error),
+            };
+            eprintln!("root={root}, attempt={attempt}, actual={actual}");
+            outcomes.push((root, attempt, actual));
+        }
+    }
+    for (root, attempt, actual) in outcomes {
+        assert_eq!(actual, "Malformed", "known root {root} has an unread component, attempt={attempt}");
+    }
+}
+
+#[test]
+fn map_components_in_known_array_roots_in_tail_v1_are_malformed() {
+    let mut outcomes = Vec::new();
+    for root in ["plays", "decisions"] {
+        let doc = Doc::with_client_id(125);
+        let opposite = doc.get_or_insert_map(root);
+        let update = {
+            let mut txn = doc.transact_mut();
+            opposite.insert(&mut txn, "misplaced", Any::Buffer(Arc::from(vec![0_u8])));
+            txn.encode_update_v1()
+        };
+        let decoded = Update::decode_v1(&update).unwrap();
+        let independent = Doc::with_client_id(126);
+        let domain = Roots::new(&independent);
+        independent.transact_mut().apply_update(decoded).unwrap();
+        let map = independent.get_or_insert_map(root);
+        let array = independent.get_or_insert_array(root);
+        {
+            let txn = independent.transact();
+            assert_eq!(map.len(&txn), 1, "the opposite map component is visible: {root}");
+            assert_eq!(array.len(&txn), 0, "the selected sequence component is empty: {root}");
+            assert!(txn.store().pending_update().is_none());
+            assert!(txn.store().pending_ds().is_none());
+            assert_eq!(domain.state(&txn), JournalState::default(), "tolerant domain reading misses the component");
+        }
+        let snapshot_bytes = snapshot(0, &encoded(&Doc::new()));
+        let tail_bytes = tail(0, &[update.clone()]);
+        assert_eq!(&tail_bytes[..HEADER], &header(b'T', 0));
+        assert_eq!(&tail_bytes[HEADER..HEADER + 4], &u32::try_from(update.len()).unwrap().to_le_bytes());
+        assert_eq!(&tail_bytes[HEADER + 4..HEADER + 8], &crc32fast::hash(&update).to_le_bytes());
+        let before = (snapshot_bytes.clone(), tail_bytes.clone());
+        for attempt in 0..2 {
+            let outcome = inspect_journal(JournalInput { snapshot: Some(&snapshot_bytes), tail: Some(&tail_bytes) });
+            assert_eq!((&snapshot_bytes, &tail_bytes), (&before.0, &before.1));
+            let actual = match outcome {
+                Ok(inspection) => {
+                    assert_eq!(inspection.state, JournalState::default());
+                    assert_eq!(
+                        (inspection.unreadable_records, inspection.pending_updates, inspection.pending_deletes),
+                        (0, 0, 0)
+                    );
+                    "Ok"
+                }
+                Err(error) => error_name(&error),
+            };
+            eprintln!("root={root}, attempt={attempt}, actual={actual}");
+            outcomes.push((root, attempt, actual));
+        }
+    }
+    for (root, attempt, actual) in outcomes {
+        assert_eq!(actual, "Malformed", "known root {root} has an unread component, attempt={attempt}");
+    }
+}
+
+#[test]
+fn a_healthy_domain_format_is_complete_in_snapshot_v2_and_tail_v1() {
+    let f = fixture();
+    let snapshot_bytes = snapshot(3, &encoded(&f.doc));
+    let tail_bytes = tail(0, &f.updates);
+    let before = (snapshot_bytes.clone(), f.empty.clone(), tail_bytes.clone());
+    for _ in 0..2 {
+        let snapshot_result = inspect(Some(&snapshot_bytes), None);
+        assert_complete(&snapshot_result, &f, 0);
+        let tail_result = inspect(Some(&f.empty), Some(&tail_bytes));
+        assert_complete(&tail_result, &f, 3);
+        assert_eq!((&snapshot_bytes, &f.empty, &tail_bytes), (&before.0, &before.1, &before.2));
+    }
+}

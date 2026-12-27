@@ -535,3 +535,641 @@ fn a_position_without_its_terminating_byte_is_malformed() {
         }
     }
 }
+
+#[test]
+fn a_track_user_without_its_primary_key_is_malformed() {
+    let f = Fixture::new(4, |conn| {
+        let table = "track_user";
+        let columns = |conn: &Connection| {
+            let mut statement = conn.prepare(&format!("PRAGMA table_info({table})")).unwrap();
+            statement
+                .query_map([], |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, i64>(3)?,
+                        r.get::<_, Option<String>>(4)?,
+                        r.get::<_, i64>(5)?,
+                    ))
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let before = columns(conn);
+        let rows = |conn: &Connection| {
+            let mut statement = conn.prepare(&format!("SELECT * FROM {table} ORDER BY 1, 2")).unwrap();
+            statement
+                .query_map([], |r| {
+                    (0..before.len()).map(|i| r.get::<_, rusqlite::types::Value>(i)).collect::<Result<Vec<_>, _>>()
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let before_rows = rows(conn);
+        let version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(version, 4);
+        assert_eq!(
+            conn.query_row("SELECT type, strict FROM pragma_table_list WHERE name=?1", [table], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .unwrap(),
+            ("table".to_owned(), 1)
+        );
+        let schema: String = conn
+            .query_row("SELECT sql FROM sqlite_schema WHERE name=?1 AND type='table'", [table], |r| r.get(0))
+            .unwrap();
+        let removed = "BLOB PRIMARY KEY";
+        assert_eq!(schema.matches(removed).count(), 1);
+        let changed = schema.replacen(removed, "BLOB NOT NULL", 1);
+        assert_ne!(changed, schema);
+        let replacement = changed.replacen(&format!("CREATE TABLE {table}"), "CREATE TABLE replacement", 1);
+        conn.execute_batch(&format!(
+            "{replacement}; INSERT INTO replacement SELECT * FROM {table};
+             DROP TABLE {table}; ALTER TABLE replacement RENAME TO {table};"
+        ))
+        .unwrap();
+        let after = columns(conn);
+        assert_eq!(after.len(), before.len());
+        assert_eq!(rows(conn), before_rows, "all original values and row order are unchanged");
+        assert_eq!(conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0)).unwrap(), version);
+        assert_eq!(
+            conn.query_row("SELECT type, strict FROM pragma_table_list WHERE name=?1", [table], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .unwrap(),
+            ("table".to_owned(), 1)
+        );
+        assert_eq!(before.iter().map(|c| c.5).collect::<Vec<_>>(), vec![1, 0, 0, 0, 0]);
+        assert_eq!(after.iter().map(|c| c.5).collect::<Vec<_>>(), vec![0, 0, 0, 0, 0]);
+        for (index, (old, new)) in before.iter().zip(&after).enumerate() {
+            assert_eq!((&old.0, &old.1, &old.2, &old.4), (&new.0, &new.1, &new.2, &new.4));
+            assert_eq!(old.3, new.3, "nullability is preserved at column {index}");
+        }
+    });
+    let bytes = (f.files.database.clone(), f.files.wal.clone(), f.files.shm.clone());
+    let mut outcomes = Vec::new();
+    for attempt in 0..2 {
+        let outcome = probe_sqlite(&f.files, &f.root.0.join(format!("bad-schema-{attempt}")));
+        f.unchanged(&bytes);
+        eprintln!(
+            "attempt={attempt}, returned_ok={}, exact_malformed={}",
+            outcome.is_ok(),
+            matches!(&outcome, Err(ProbeError::Malformed))
+        );
+        outcomes.push(outcome);
+    }
+    for outcome in outcomes {
+        assert!(matches!(outcome, Err(ProbeError::Malformed)), "incompatible existing schema requires exact Malformed");
+    }
+}
+
+#[test]
+fn a_block_entry_without_its_composite_primary_key_is_malformed() {
+    let f = Fixture::new(4, |conn| {
+        let table = "block_entry";
+        let columns = |conn: &Connection| {
+            let mut statement = conn.prepare(&format!("PRAGMA table_info({table})")).unwrap();
+            statement
+                .query_map([], |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, i64>(3)?,
+                        r.get::<_, Option<String>>(4)?,
+                        r.get::<_, i64>(5)?,
+                    ))
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let before = columns(conn);
+        let rows = |conn: &Connection| {
+            let mut statement = conn.prepare(&format!("SELECT * FROM {table} ORDER BY 1, 2")).unwrap();
+            statement
+                .query_map([], |r| {
+                    (0..before.len()).map(|i| r.get::<_, rusqlite::types::Value>(i)).collect::<Result<Vec<_>, _>>()
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let before_rows = rows(conn);
+        let version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(version, 4);
+        assert_eq!(
+            conn.query_row("SELECT type, strict FROM pragma_table_list WHERE name=?1", [table], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .unwrap(),
+            ("table".to_owned(), 1)
+        );
+        let schema: String = conn
+            .query_row("SELECT sql FROM sqlite_schema WHERE name=?1 AND type='table'", [table], |r| r.get(0))
+            .unwrap();
+        let removed = ",\n    PRIMARY KEY (kind, target)";
+        assert_eq!(schema.matches(removed).count(), 1);
+        let changed = schema.replacen(removed, "", 1);
+        assert_ne!(changed, schema);
+        let replacement = changed.replacen(&format!("CREATE TABLE {table}"), "CREATE TABLE replacement", 1);
+        conn.execute_batch(&format!(
+            "{replacement}; INSERT INTO replacement SELECT * FROM {table};
+             DROP TABLE {table}; ALTER TABLE replacement RENAME TO {table};"
+        ))
+        .unwrap();
+        let after = columns(conn);
+        assert_eq!(after.len(), before.len());
+        assert_eq!(rows(conn), before_rows, "all original values and row order are unchanged");
+        assert_eq!(conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0)).unwrap(), version);
+        assert_eq!(
+            conn.query_row("SELECT type, strict FROM pragma_table_list WHERE name=?1", [table], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .unwrap(),
+            ("table".to_owned(), 1)
+        );
+        assert_eq!(before.iter().map(|c| c.5).collect::<Vec<_>>(), vec![1, 2, 0]);
+        assert_eq!(after.iter().map(|c| c.5).collect::<Vec<_>>(), vec![0, 0, 0]);
+        for (index, (old, new)) in before.iter().zip(&after).enumerate() {
+            assert_eq!((&old.0, &old.1, &old.2, &old.4), (&new.0, &new.1, &new.2, &new.4));
+            assert_eq!(old.3, new.3, "nullability is preserved at column {index}");
+        }
+    });
+    let bytes = (f.files.database.clone(), f.files.wal.clone(), f.files.shm.clone());
+    let mut outcomes = Vec::new();
+    for attempt in 0..2 {
+        let outcome = probe_sqlite(&f.files, &f.root.0.join(format!("bad-schema-{attempt}")));
+        f.unchanged(&bytes);
+        eprintln!(
+            "attempt={attempt}, returned_ok={}, exact_malformed={}",
+            outcome.is_ok(),
+            matches!(&outcome, Err(ProbeError::Malformed))
+        );
+        outcomes.push(outcome);
+    }
+    for outcome in outcomes {
+        assert!(matches!(outcome, Err(ProbeError::Malformed)), "incompatible existing schema requires exact Malformed");
+    }
+}
+
+#[test]
+fn a_block_entry_with_reversed_primary_key_components_is_malformed() {
+    let f = Fixture::new(4, |conn| {
+        let table = "block_entry";
+        let columns = |conn: &Connection| {
+            let mut statement = conn.prepare(&format!("PRAGMA table_info({table})")).unwrap();
+            statement
+                .query_map([], |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, i64>(3)?,
+                        r.get::<_, Option<String>>(4)?,
+                        r.get::<_, i64>(5)?,
+                    ))
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let before = columns(conn);
+        let rows = |conn: &Connection| {
+            let mut statement = conn.prepare(&format!("SELECT * FROM {table} ORDER BY 1, 2")).unwrap();
+            statement
+                .query_map([], |r| {
+                    (0..before.len()).map(|i| r.get::<_, rusqlite::types::Value>(i)).collect::<Result<Vec<_>, _>>()
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let before_rows = rows(conn);
+        let version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(version, 4);
+        assert_eq!(
+            conn.query_row("SELECT type, strict FROM pragma_table_list WHERE name=?1", [table], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .unwrap(),
+            ("table".to_owned(), 1)
+        );
+        let schema: String = conn
+            .query_row("SELECT sql FROM sqlite_schema WHERE name=?1 AND type='table'", [table], |r| r.get(0))
+            .unwrap();
+        let removed = "PRIMARY KEY (kind, target)";
+        assert_eq!(schema.matches(removed).count(), 1);
+        let changed = schema.replacen(removed, "PRIMARY KEY (target, kind)", 1);
+        assert_ne!(changed, schema);
+        let replacement = changed.replacen(&format!("CREATE TABLE {table}"), "CREATE TABLE replacement", 1);
+        conn.execute_batch(&format!(
+            "{replacement}; INSERT INTO replacement SELECT * FROM {table};
+             DROP TABLE {table}; ALTER TABLE replacement RENAME TO {table};"
+        ))
+        .unwrap();
+        let after = columns(conn);
+        assert_eq!(after.len(), before.len());
+        assert_eq!(rows(conn), before_rows, "all original values and row order are unchanged");
+        assert_eq!(conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0)).unwrap(), version);
+        assert_eq!(
+            conn.query_row("SELECT type, strict FROM pragma_table_list WHERE name=?1", [table], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .unwrap(),
+            ("table".to_owned(), 1)
+        );
+        assert_eq!(before.iter().map(|c| c.5).collect::<Vec<_>>(), vec![1, 2, 0]);
+        assert_eq!(after.iter().map(|c| c.5).collect::<Vec<_>>(), vec![2, 1, 0]);
+        for (index, (old, new)) in before.iter().zip(&after).enumerate() {
+            assert_eq!((&old.0, &old.1, &old.2, &old.4), (&new.0, &new.1, &new.2, &new.4));
+            assert_eq!(old.3, new.3, "nullability is preserved at column {index}");
+        }
+    });
+    let bytes = (f.files.database.clone(), f.files.wal.clone(), f.files.shm.clone());
+    let mut outcomes = Vec::new();
+    for attempt in 0..2 {
+        let outcome = probe_sqlite(&f.files, &f.root.0.join(format!("bad-schema-{attempt}")));
+        f.unchanged(&bytes);
+        eprintln!(
+            "attempt={attempt}, returned_ok={}, exact_malformed={}",
+            outcome.is_ok(),
+            matches!(&outcome, Err(ProbeError::Malformed))
+        );
+        outcomes.push(outcome);
+    }
+    for outcome in outcomes {
+        assert!(matches!(outcome, Err(ProbeError::Malformed)), "incompatible existing schema requires exact Malformed");
+    }
+}
+
+#[test]
+fn a_meta_table_without_its_primary_key_is_malformed() {
+    let f = Fixture::new(4, |conn| {
+        let table = "meta";
+        let columns = |conn: &Connection| {
+            let mut statement = conn.prepare(&format!("PRAGMA table_info({table})")).unwrap();
+            statement
+                .query_map([], |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, i64>(3)?,
+                        r.get::<_, Option<String>>(4)?,
+                        r.get::<_, i64>(5)?,
+                    ))
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let before = columns(conn);
+        let rows = |conn: &Connection| {
+            let mut statement = conn.prepare(&format!("SELECT * FROM {table} ORDER BY 1, 2")).unwrap();
+            statement
+                .query_map([], |r| {
+                    (0..before.len()).map(|i| r.get::<_, rusqlite::types::Value>(i)).collect::<Result<Vec<_>, _>>()
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let before_rows = rows(conn);
+        let version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(version, 4);
+        assert_eq!(
+            conn.query_row("SELECT type, strict FROM pragma_table_list WHERE name=?1", [table], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .unwrap(),
+            ("table".to_owned(), 1)
+        );
+        let schema: String = conn
+            .query_row("SELECT sql FROM sqlite_schema WHERE name=?1 AND type='table'", [table], |r| r.get(0))
+            .unwrap();
+        let removed = "TEXT PRIMARY KEY";
+        assert_eq!(schema.matches(removed).count(), 1);
+        let changed = schema.replacen(removed, "TEXT NOT NULL", 1);
+        assert_ne!(changed, schema);
+        let replacement = changed.replacen(&format!("CREATE TABLE {table}"), "CREATE TABLE replacement", 1);
+        conn.execute_batch(&format!(
+            "{replacement}; INSERT INTO replacement SELECT * FROM {table};
+             DROP TABLE {table}; ALTER TABLE replacement RENAME TO {table};"
+        ))
+        .unwrap();
+        let after = columns(conn);
+        assert_eq!(after.len(), before.len());
+        assert_eq!(rows(conn), before_rows, "all original values and row order are unchanged");
+        assert_eq!(conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0)).unwrap(), version);
+        assert_eq!(
+            conn.query_row("SELECT type, strict FROM pragma_table_list WHERE name=?1", [table], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .unwrap(),
+            ("table".to_owned(), 1)
+        );
+        assert_eq!(before.iter().map(|c| c.5).collect::<Vec<_>>(), vec![1, 0]);
+        assert_eq!(after.iter().map(|c| c.5).collect::<Vec<_>>(), vec![0, 0]);
+        for (index, (old, new)) in before.iter().zip(&after).enumerate() {
+            assert_eq!((&old.0, &old.1, &old.2, &old.4), (&new.0, &new.1, &new.2, &new.4));
+            assert_eq!(old.3, new.3, "nullability is preserved at column {index}");
+        }
+    });
+    let bytes = (f.files.database.clone(), f.files.wal.clone(), f.files.shm.clone());
+    let mut outcomes = Vec::new();
+    for attempt in 0..2 {
+        let outcome = probe_sqlite(&f.files, &f.root.0.join(format!("bad-schema-{attempt}")));
+        f.unchanged(&bytes);
+        eprintln!(
+            "attempt={attempt}, returned_ok={}, exact_malformed={}",
+            outcome.is_ok(),
+            matches!(&outcome, Err(ProbeError::Malformed))
+        );
+        outcomes.push(outcome);
+    }
+    for outcome in outcomes {
+        assert!(matches!(outcome, Err(ProbeError::Malformed)), "incompatible existing schema requires exact Malformed");
+    }
+}
+
+#[test]
+fn a_scan_file_without_its_primary_key_is_malformed() {
+    let f = Fixture::new(4, |conn| {
+        let table = "scan_file";
+        let columns = |conn: &Connection| {
+            let mut statement = conn.prepare(&format!("PRAGMA table_info({table})")).unwrap();
+            statement
+                .query_map([], |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, i64>(3)?,
+                        r.get::<_, Option<String>>(4)?,
+                        r.get::<_, i64>(5)?,
+                    ))
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let before = columns(conn);
+        let rows = |conn: &Connection| {
+            let mut statement = conn.prepare(&format!("SELECT * FROM {table} ORDER BY 1, 2")).unwrap();
+            statement
+                .query_map([], |r| {
+                    (0..before.len()).map(|i| r.get::<_, rusqlite::types::Value>(i)).collect::<Result<Vec<_>, _>>()
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let before_rows = rows(conn);
+        let version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(version, 4);
+        assert_eq!(
+            conn.query_row("SELECT type, strict FROM pragma_table_list WHERE name=?1", [table], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .unwrap(),
+            ("table".to_owned(), 1)
+        );
+        let schema: String = conn
+            .query_row("SELECT sql FROM sqlite_schema WHERE name=?1 AND type='table'", [table], |r| r.get(0))
+            .unwrap();
+        let removed = "BLOB PRIMARY KEY";
+        assert_eq!(schema.matches(removed).count(), 1);
+        let changed = schema.replacen(removed, "BLOB NOT NULL", 1);
+        assert_ne!(changed, schema);
+        let replacement = changed.replacen(&format!("CREATE TABLE {table}"), "CREATE TABLE replacement", 1);
+        conn.execute_batch(&format!(
+            "{replacement}; INSERT INTO replacement SELECT * FROM {table};
+             DROP TABLE {table}; ALTER TABLE replacement RENAME TO {table};"
+        ))
+        .unwrap();
+        let after = columns(conn);
+        assert_eq!(after.len(), before.len());
+        assert_eq!(rows(conn), before_rows, "all original values and row order are unchanged");
+        assert_eq!(conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0)).unwrap(), version);
+        assert_eq!(
+            conn.query_row("SELECT type, strict FROM pragma_table_list WHERE name=?1", [table], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .unwrap(),
+            ("table".to_owned(), 1)
+        );
+        assert_eq!(before.iter().map(|c| c.5).collect::<Vec<_>>(), vec![1, 0, 0, 0]);
+        assert_eq!(after.iter().map(|c| c.5).collect::<Vec<_>>(), vec![0, 0, 0, 0]);
+        for (index, (old, new)) in before.iter().zip(&after).enumerate() {
+            assert_eq!((&old.0, &old.1, &old.2, &old.4), (&new.0, &new.1, &new.2, &new.4));
+            assert_eq!(old.3, new.3, "nullability is preserved at column {index}");
+        }
+    });
+    let bytes = (f.files.database.clone(), f.files.wal.clone(), f.files.shm.clone());
+    let mut outcomes = Vec::new();
+    for attempt in 0..2 {
+        let outcome = probe_sqlite(&f.files, &f.root.0.join(format!("bad-schema-{attempt}")));
+        f.unchanged(&bytes);
+        eprintln!(
+            "attempt={attempt}, returned_ok={}, exact_malformed={}",
+            outcome.is_ok(),
+            matches!(&outcome, Err(ProbeError::Malformed))
+        );
+        outcomes.push(outcome);
+    }
+    for outcome in outcomes {
+        assert!(matches!(outcome, Err(ProbeError::Malformed)), "incompatible existing schema requires exact Malformed");
+    }
+}
+
+#[test]
+fn a_track_user_without_required_like_nullability_is_malformed() {
+    let f = Fixture::new(4, |conn| {
+        let table = "track_user";
+        let columns = |conn: &Connection| {
+            let mut statement = conn.prepare(&format!("PRAGMA table_info({table})")).unwrap();
+            statement
+                .query_map([], |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, i64>(3)?,
+                        r.get::<_, Option<String>>(4)?,
+                        r.get::<_, i64>(5)?,
+                    ))
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let before = columns(conn);
+        let rows = |conn: &Connection| {
+            let mut statement = conn.prepare(&format!("SELECT * FROM {table} ORDER BY 1, 2")).unwrap();
+            statement
+                .query_map([], |r| {
+                    (0..before.len()).map(|i| r.get::<_, rusqlite::types::Value>(i)).collect::<Result<Vec<_>, _>>()
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let before_rows = rows(conn);
+        let version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(version, 4);
+        assert_eq!(
+            conn.query_row("SELECT type, strict FROM pragma_table_list WHERE name=?1", [table], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .unwrap(),
+            ("table".to_owned(), 1)
+        );
+        let schema: String = conn
+            .query_row("SELECT sql FROM sqlite_schema WHERE name=?1 AND type='table'", [table], |r| r.get(0))
+            .unwrap();
+        let removed = "liked          INTEGER NOT NULL";
+        assert_eq!(schema.matches(removed).count(), 1);
+        let changed = schema.replacen(removed, "liked          INTEGER", 1);
+        assert_ne!(changed, schema);
+        let replacement = changed.replacen(&format!("CREATE TABLE {table}"), "CREATE TABLE replacement", 1);
+        conn.execute_batch(&format!(
+            "{replacement}; INSERT INTO replacement SELECT * FROM {table};
+             DROP TABLE {table}; ALTER TABLE replacement RENAME TO {table};"
+        ))
+        .unwrap();
+        let after = columns(conn);
+        assert_eq!(after.len(), before.len());
+        assert_eq!(rows(conn), before_rows, "all original values and row order are unchanged");
+        assert_eq!(conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0)).unwrap(), version);
+        assert_eq!(
+            conn.query_row("SELECT type, strict FROM pragma_table_list WHERE name=?1", [table], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .unwrap(),
+            ("table".to_owned(), 1)
+        );
+        assert_eq!(before.iter().map(|c| c.5).collect::<Vec<_>>(), vec![1, 0, 0, 0, 0]);
+        assert_eq!(after.iter().map(|c| c.5).collect::<Vec<_>>(), vec![1, 0, 0, 0, 0]);
+        for (index, (old, new)) in before.iter().zip(&after).enumerate() {
+            assert_eq!((&old.0, &old.1, &old.2, &old.4), (&new.0, &new.1, &new.2, &new.4));
+            if index == 1 {
+                assert_eq!((old.3, new.3), (1, 0), "only the required NOT NULL is removed");
+            } else {
+                assert_eq!(old.3, new.3);
+            }
+        }
+    });
+    let bytes = (f.files.database.clone(), f.files.wal.clone(), f.files.shm.clone());
+    let mut outcomes = Vec::new();
+    for attempt in 0..2 {
+        let outcome = probe_sqlite(&f.files, &f.root.0.join(format!("bad-schema-{attempt}")));
+        f.unchanged(&bytes);
+        eprintln!(
+            "attempt={attempt}, returned_ok={}, exact_malformed={}",
+            outcome.is_ok(),
+            matches!(&outcome, Err(ProbeError::Malformed))
+        );
+        outcomes.push(outcome);
+    }
+    for outcome in outcomes {
+        assert!(matches!(outcome, Err(ProbeError::Malformed)), "incompatible existing schema requires exact Malformed");
+    }
+}
+
+#[test]
+fn a_scan_file_without_required_folder_nullability_is_malformed() {
+    let f = Fixture::new(4, |conn| {
+        let table = "scan_file";
+        let columns = |conn: &Connection| {
+            let mut statement = conn.prepare(&format!("PRAGMA table_info({table})")).unwrap();
+            statement
+                .query_map([], |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, i64>(3)?,
+                        r.get::<_, Option<String>>(4)?,
+                        r.get::<_, i64>(5)?,
+                    ))
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let before = columns(conn);
+        let rows = |conn: &Connection| {
+            let mut statement = conn.prepare(&format!("SELECT * FROM {table} ORDER BY 1, 2")).unwrap();
+            statement
+                .query_map([], |r| {
+                    (0..before.len()).map(|i| r.get::<_, rusqlite::types::Value>(i)).collect::<Result<Vec<_>, _>>()
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let before_rows = rows(conn);
+        let version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(version, 4);
+        assert_eq!(
+            conn.query_row("SELECT type, strict FROM pragma_table_list WHERE name=?1", [table], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .unwrap(),
+            ("table".to_owned(), 1)
+        );
+        let schema: String = conn
+            .query_row("SELECT sql FROM sqlite_schema WHERE name=?1 AND type='table'", [table], |r| r.get(0))
+            .unwrap();
+        let removed = "folder TEXT NOT NULL DEFAULT ''";
+        assert_eq!(schema.matches(removed).count(), 1);
+        let changed = schema.replacen(removed, "folder TEXT DEFAULT ''", 1);
+        assert_ne!(changed, schema);
+        let replacement = changed.replacen(&format!("CREATE TABLE {table}"), "CREATE TABLE replacement", 1);
+        conn.execute_batch(&format!(
+            "{replacement}; INSERT INTO replacement SELECT * FROM {table};
+             DROP TABLE {table}; ALTER TABLE replacement RENAME TO {table};"
+        ))
+        .unwrap();
+        let after = columns(conn);
+        assert_eq!(after.len(), before.len());
+        assert_eq!(rows(conn), before_rows, "all original values and row order are unchanged");
+        assert_eq!(conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0)).unwrap(), version);
+        assert_eq!(
+            conn.query_row("SELECT type, strict FROM pragma_table_list WHERE name=?1", [table], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .unwrap(),
+            ("table".to_owned(), 1)
+        );
+        assert_eq!(before.iter().map(|c| c.5).collect::<Vec<_>>(), vec![1, 0, 0, 0]);
+        assert_eq!(after.iter().map(|c| c.5).collect::<Vec<_>>(), vec![1, 0, 0, 0]);
+        for (index, (old, new)) in before.iter().zip(&after).enumerate() {
+            assert_eq!((&old.0, &old.1, &old.2, &old.4), (&new.0, &new.1, &new.2, &new.4));
+            if index == 3 {
+                assert_eq!((old.3, new.3), (1, 0), "only the required NOT NULL is removed");
+            } else {
+                assert_eq!(old.3, new.3);
+            }
+        }
+    });
+    let bytes = (f.files.database.clone(), f.files.wal.clone(), f.files.shm.clone());
+    let mut outcomes = Vec::new();
+    for attempt in 0..2 {
+        let outcome = probe_sqlite(&f.files, &f.root.0.join(format!("bad-schema-{attempt}")));
+        f.unchanged(&bytes);
+        eprintln!(
+            "attempt={attempt}, returned_ok={}, exact_malformed={}",
+            outcome.is_ok(),
+            matches!(&outcome, Err(ProbeError::Malformed))
+        );
+        outcomes.push(outcome);
+    }
+    for outcome in outcomes {
+        assert!(matches!(outcome, Err(ProbeError::Malformed)), "incompatible existing schema requires exact Malformed");
+    }
+}
