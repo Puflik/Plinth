@@ -35,6 +35,10 @@ mod startup_preflight_fixture;
 #[cfg(test)]
 mod startup_preflight_tests;
 #[cfg(test)]
+mod startup_schema_pairs_fixture;
+#[cfg(test)]
+mod startup_schema_pairs_tests;
+#[cfg(test)]
 mod testing;
 mod types;
 

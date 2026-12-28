@@ -1,0 +1,4 @@
+3a185b862cccd6019e616bd3612c1567848ef8c957a32fead8bc8e56581340b4  core/library/tests/fixtures/db/v1.db
+c8efa707ba2903b35db683e38bc4ce7c8ffb926aa1656083313d333ab5f37be8  core/library/tests/fixtures/db/v2.db
+aa937125216af084b32c287ff32591aa1b767364a64adb37ba3e39ee35420533  core/library/tests/fixtures/db/v3.db
+400921c4316a0edfadf8149ff5603bc5d43844d329b629175cd6865d69c83bca  core/library/tests/fixtures/db/v4.db
