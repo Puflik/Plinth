@@ -267,7 +267,7 @@ fn a_changed_first_salt_in_the_first_committed_current_frame_is_malformed() {
             let mut sum = [0_u32; 2];
             let mut feed = |part: &[u8]| {
                 assert_eq!(part.len() % 8, 0);
-                for pair in part.chunks_exact(8) {
+                for pair in part.as_chunks::<8>().0 {
                     let word = |b: &[u8]| {
                         if little {
                             u32::from_le_bytes(b.try_into().unwrap())
@@ -293,7 +293,7 @@ fn a_changed_first_salt_in_the_first_committed_current_frame_is_malformed() {
         let healthy = f.files.wal.as_ref().unwrap().clone();
         verify_chain(&healthy);
         assert!(f.files.shm.is_none());
-        let offset = 40 + 0;
+        let offset = 40;
         let wal = f.files.wal.as_mut().unwrap();
         wal[offset] ^= 1;
         assert_eq!(wal.len(), healthy.len());
@@ -341,7 +341,7 @@ fn a_changed_second_salt_in_the_first_committed_current_frame_is_malformed() {
             let mut sum = [0_u32; 2];
             let mut feed = |part: &[u8]| {
                 assert_eq!(part.len() % 8, 0);
-                for pair in part.chunks_exact(8) {
+                for pair in part.as_chunks::<8>().0 {
                     let word = |b: &[u8]| {
                         if little {
                             u32::from_le_bytes(b.try_into().unwrap())
@@ -440,7 +440,7 @@ fn a_changed_first_salt_in_a_committed_frame_after_a_valid_current_prefix_is_mal
             let mut sum = [0_u32; 2];
             let mut feed = |part: &[u8]| {
                 assert_eq!(part.len() % 8, 0);
-                for pair in part.chunks_exact(8) {
+                for pair in part.as_chunks::<8>().0 {
                     let word = |b: &[u8]| {
                         if little {
                             u32::from_le_bytes(b.try_into().unwrap())
@@ -466,7 +466,7 @@ fn a_changed_first_salt_in_a_committed_frame_after_a_valid_current_prefix_is_mal
         let healthy = f.files.wal.as_ref().unwrap().clone();
         verify_chain(&healthy);
         assert!(f.files.shm.is_none());
-        let offset = 32 + 2 * (24 + be32(&healthy[8..12])) + 8 + 0;
+        let offset = 32 + 2 * (24 + be32(&healthy[8..12])) + 8;
         let wal = f.files.wal.as_mut().unwrap();
         wal[offset] ^= 1;
         assert_eq!(wal.len(), healthy.len());
@@ -539,7 +539,7 @@ fn a_changed_second_salt_in_a_committed_frame_after_a_valid_current_prefix_is_ma
             let mut sum = [0_u32; 2];
             let mut feed = |part: &[u8]| {
                 assert_eq!(part.len() % 8, 0);
-                for pair in part.chunks_exact(8) {
+                for pair in part.as_chunks::<8>().0 {
                     let word = |b: &[u8]| {
                         if little {
                             u32::from_le_bytes(b.try_into().unwrap())

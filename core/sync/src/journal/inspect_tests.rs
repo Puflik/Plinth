@@ -611,7 +611,7 @@ fn sequence_components_in_known_map_roots_in_tail_v1_are_malformed() {
             assert_eq!(domain.state(&txn), JournalState::default(), "tolerant domain reading misses the component");
         }
         let snapshot_bytes = snapshot(0, &encoded(&Doc::new()));
-        let tail_bytes = tail(0, &[update.clone()]);
+        let tail_bytes = tail(0, std::slice::from_ref(&update));
         assert_eq!(&tail_bytes[..HEADER], &header(b'T', 0));
         assert_eq!(&tail_bytes[HEADER..HEADER + 4], &u32::try_from(update.len()).unwrap().to_le_bytes());
         assert_eq!(&tail_bytes[HEADER + 4..HEADER + 8], &crc32fast::hash(&update).to_le_bytes());
@@ -719,7 +719,7 @@ fn map_components_in_known_array_roots_in_tail_v1_are_malformed() {
             assert_eq!(domain.state(&txn), JournalState::default(), "tolerant domain reading misses the component");
         }
         let snapshot_bytes = snapshot(0, &encoded(&Doc::new()));
-        let tail_bytes = tail(0, &[update.clone()]);
+        let tail_bytes = tail(0, std::slice::from_ref(&update));
         assert_eq!(&tail_bytes[..HEADER], &header(b'T', 0));
         assert_eq!(&tail_bytes[HEADER..HEADER + 4], &u32::try_from(update.len()).unwrap().to_le_bytes());
         assert_eq!(&tail_bytes[HEADER + 4..HEADER + 8], &crc32fast::hash(&update).to_le_bytes());

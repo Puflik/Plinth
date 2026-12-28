@@ -239,6 +239,52 @@ Rust-файлов совпадают побайтово с первой корр
 Второй коммит включает этот отчёт и новые тесты; полный SHA передаётся
 координатору после создания и публикации рабочей ветки.
 
+### Механическая коррекция S1 по Astra max, 2026-12-28
+
+Фактически использованы `gpt-6.1-sol`, effort `xhigh`, роль планировщика,
+без замены модели и без подагентов. Работа только в
+`/home/puflik/src/Plinth-journal-startup-guard`, `work/journal-startup-guard`,
+исходный HEAD `8eb18f5d1a445726ea8e6ff16a67c6052571ea18`; дерево было чистым.
+Окна перед запуском проверил координатор: 41% / 6%. Граф отстаёт,
+что подтверждено запросом координатора; граф здесь не обновляется.
+
+Основание — раздел «Разрешённая механическая коррекция и условия допуска»
+отчёта Astra max `docs/work/journal-probe-protection-recheck-20261228.md`
+в основном клоне. Внесены ровно восемь разрешённых замен относительно
+`688c8c5041a073659e60bd89b05f5736f626690a`: четыре `as_chunks::<8>()`,
+два удаления `+ 0` и два `std::slice::from_ref(&update)`. Разрешены только
+эти два тестовых файла и настоящий отчёт; production, подключения,
+данные и утверждения не меняются. Никаких подавлений не добавлено.
+
+Побайтовая подготовка совпала с ожидаемыми Astra SHA-256:
+
+- `core/library/src/db/startup_probe_wal_tests.rs`:
+  `41763a63c0a143497c694b78cf582ee339f1438500e1917cca3e95eaebbce8a4`.
+- `core/sync/src/journal/inspect_tests.rs`:
+  `3d93d661d0d93a8c2fd8d7020e55206a189578e12b7d98df0bade87f05d853a3`.
+
+Проверки из `core/` выполнены свежим прогоном:
+
+- `rustfmt --edition 2024 --check library/src/db/startup_probe_wal_tests.rs sync/src/journal/inspect_tests.rs` — exit 0.
+- `cargo test --locked --offline --lib -p plinth-library -p plinth-sync --no-fail-fast` — ожидаемый exit 101: **285 passed / 11 failed** и **112 passed / 4 failed**, ignored 0.
+- `cargo clippy --locked --offline -p plinth-library -p plinth-sync --all-targets --keep-going --message-format=short` — exit 0; ровно два прежних production-предупреждения в `library/src/db/startup_probe.rs:236:13` (`collapsible_if`) и `:347:23` (constant chunk size, `as_chunks`). В защищённых тестах замечаний нет; подавления и `-D warnings` не применялись.
+
+С Linux-контролем `/tmp/plinth-recheck-p2lE5MEZ/before.log` программно
+совпали точный список всех 15 отказов, счётчики, места panic и конечные
+Malformed-утверждения; новых отказов или исчезновения RED нет. Имена — в
+разделе «Окончательный RED и сохранность» выше. Здоровые проверки проходят.
+Логи: `/tmp/plinth-s1-ow0qk4iu/test.log` и `clippy.log`; SHA-256 тестового лога
+`5f643cad69f0de4b5b9f47d44f84000f1073360e51100a6f9675a4aacc6379a6`.
+
+Сохранены все 56 тестов (25 + 8 + 20 + 3). `startup_probe_tests.rs`
+и `inspect_history_tests.rs` побайтово равны `688c8c5`; относительно этой
+опоры меняются ровно два разрешённых тестовых файла и задание. Production
+и подключения не изменились. SHA-256 обоих изменённых файлов подтверждены
+после проверок; `git diff --check` прошёл. Повторная попытка не потребовалась.
+Новый полный SHA защиты и публикацию ветки выполняет координатор после
+локального коммита. До production этот планировщик не переходит; строгий
+clippy и полные зелёные проверки остаются следующему исполнителю.
+
 ## Реализация двух функций инспекции, 2026-12-27
 
 Sol выполняет только `inspect_journal` и `probe_sqlite` на основе `d34405cfc8f7fafc5634400c911c028bc5548d72`
