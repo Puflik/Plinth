@@ -34,6 +34,8 @@ README описывает выпущенную 0.2.3; текущую работ�
 
 ## Точка продолжения
 
+**28 декабря.** [Astra приняла 16 тестов](journal-loss-16-review-20261228.md). Дальше только E08, Sol xhigh, по строкам 56–71 отчёта.
+
 **28 декабря 2026 года, проверки потери журнала опубликованы.**
 В `../Plinth-journal-ffi-expectations` на `work/journal-ffi-expectations`
 добавлена [защита двух тестовых файлов](https://github.com/Puflik/Plinth/commit/f24c6718b608d4cecf4620048c09bb21d44f463a)
