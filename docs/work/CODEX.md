@@ -34,6 +34,17 @@ README описывает выпущенную 0.2.3; текущую работ�
 
 ## Точка продолжения
 
+**29 декабря 2026 года, E41/E42 опубликованы, нужны сверка CI и ревью Astra max.**
+В `../Plinth-journal-ffi-expectations` [опора 16bde1f](https://github.com/Puflik/Plinth/commit/16bde1f4c8a0520c0104b786b6aab47cd089cfb1)
+защищает тестовый модуль `core/ffi/src/session.rs`, без рабочего кода.
+[Отчёт Sol](https://github.com/Puflik/Plinth/blob/8b87e3b5dda67f72d0e66cea08f20f5e8507881f/docs/work/journal-ffi-expectations.md#L755)
+закреплён в `8b87e3b`. Диапазон для ревью `b3f3b40..8b87e3b`,
+критерии в [заключении по E44](journal-e44-review-20261228.md#L25).
+Логи Sol в `/tmp/plinth-e41-e42-015quiub/`, независимый прогон
+и ожидаемые 49 имён ошибок FFI в `/tmp/plinth-e41-check-YxS6eudz/`.
+Проверять GitHub Actions для `8b87e3b`. После обновления окон назначить
+одного Astra max до следующего этапа. Граф отстаёт до конца волны.
+
 **29 декабря 2026 года, [Astra приняла E44](journal-e44-review-20261228.md).**
 Sol xhigh назначены [E41 и E42](journal-e44-review-20261228.md#L25)
 в `../Plinth-journal-ffi-expectations` от `b3f3b40`. Разрешены только
