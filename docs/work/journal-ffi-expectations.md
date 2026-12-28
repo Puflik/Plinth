@@ -1,7 +1,7 @@
 # journal-ffi-expectations — разведение 49 прежних FFI-сценариев
 
-> План по `TEMPLATE.md`; действующий узкий этап — отдельная test-only защита E08.
-> Astra max и координатор разрешили ровно два файла; production не разрешён.
+> План по `TEMPLATE.md`; действующий этап — временная проверка воспроизводимости E46.
+> Astra max и координатор разрешили в настоящей ветке только этот документ.
 
 - **Ветка:** `work/journal-ffi-expectations` · **Ворктри:** `/home/puflik/src/Plinth-journal-ffi-expectations`.
 - **Основа:** `f4e66e2921fd8bfba4f0539037efc1ae2cc565ee`, ответвление корпуса FFI от `work/journal-ffi-schema-tests`, не текущий main.
@@ -13,6 +13,7 @@
 - **Планировщик предыдущего docs-only этапа, фактический:** `gpt-6.1-sol`, `xhigh`; лимиты переданы координатором 62%/10%, действует разрешение Sol; подагенты не запускались.
 - **Планировщик защиты E21–E36, назначенный и фактический:** `gpt-6.1-sol`, `xhigh`, 2026-12-28; окна переданы координатором 41%/22%, действует разрешение Sol; подагентов нет.
 - **Планировщик E08, назначенный и фактический:** `gpt-6.1-sol`, `xhigh`, 2026-12-28; окна координатора 10%/17%, разрешение Sol действует; подагентов нет.
+- **Исследователь временного E46, назначенный и фактический:** `gpt-6.1-sol`, `xhigh`, 2026-12-28; окна координатора 75%/27%, разрешение Sol действует; подагентов нет.
 - **Исполнитель production:** этим документом не назначается и не допускается.
 - **План до реализации:** принятое Astra `gpt-6-astra`, `max`, ревью 16 тестов и допуск E08 — `journal-loss-16-review-20261228.md:56–71` основного клона; координатор назначил ровно этот этап. После новой E08-опоры требуется независимое Astra max до любого production.
 
@@ -69,7 +70,9 @@ A сохраняет все четыре предварительно прочи
 
 ## Файлы
 
-**Менять сейчас — ровно два файла:** `docs/work/journal-ffi-expectations.md` и `core/ffi/src/r9b_tests.rs`. Основа E08 — `15f02cbdacca3f3ec2abaddcd3b1127e993fd522`; в r9b заменить только прежний E08 двумя указанными преемниками, добавить необходимые локальные test-only inventory/refusal helpers. E07 и `block_snapshots` побайтово прежние. Защищённые `journal_loss_fixture.rs`/`journal_loss_tests.rs` от f24c6718, все остальные тесты/матрица/production/подключения/dependencies не меняются. Запрещены H/P других групп, E46, session/online, lower tests, recovery API, merges/releases; E49 не менять и не объявлять закрытым. Широкий список ниже этим назначением не активирован.
+**Менять сейчас — только `docs/work/journal-ffi-expectations.md`.** Временный probe допускается отдельно по назначению E46 в отчёте ниже; постоянная защита и код приложения остаются прежними.
+
+**Историческое назначение E08 — ровно два файла:** `docs/work/journal-ffi-expectations.md` и `core/ffi/src/r9b_tests.rs`. Основа E08 — `15f02cbdacca3f3ec2abaddcd3b1127e993fd522`; в r9b заменить только прежний E08 двумя указанными преемниками, добавить необходимые локальные test-only inventory/refusal helpers. E07 и `block_snapshots` побайтово прежние. Защищённые `journal_loss_fixture.rs`/`journal_loss_tests.rs` от f24c6718, все остальные тесты/матрица/production/подключения/dependencies не меняются. Запрещены H/P других групп, E46, session/online, lower tests, recovery API, merges/releases; E49 не менять и не объявлять закрытым. Широкий список ниже этим назначением не активирован.
 
 **Защищённые тесты E08:** `core/ffi/src/r9b_tests.rs` целиком от нового отдельного опорного SHA в шапке после его фиксации; исполнитель не меняет, не удаляет и не глушит эту защиту. Новая опора не заменяет loss f24c6718 и четыре прежние группы.
 
@@ -111,7 +114,7 @@ A сохраняет все четыре предварительно прочи
 
 Изготовитель `tools/journal_ffi_fixture_seed.rs:98–101` намеренно открывает отставшую SQL и ожидает restored_from_journal. После барьера этот путь получит A; не ослаблять барьер/driver. Историческую регенерацию выполнять на закреплённых ea7638f/f4e66e2; новый HEAD потребует отдельно согласованной test-only материализации и новой опоры изготовителя.
 
-## Тесты (матрица; действующий этап только E08, E21–E36 защищены)
+## Тесты (матрица; текущий E46 только временный, E08/E21–E36 защищены)
 
 ### Индивидуальная матрица E01–E49
 
@@ -293,6 +296,214 @@ CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo +1.98.1 clippy --lock
 Нужен новый production/recovery API, решение об источнике или ослабление барьера; M101 не проходит с исходной порчей; H/P требует Ok на A либо не согласует SQL/journal/device; подтверждённые like теряются; требуется правка неизменной защиты/driver/подключений. Две неуспешные проверки после одной попытки исправления — стоп и отчёт, без обхода assertions. E49 блокирует завершённую startup-реализацию до отдельного recovery-решения.
 
 ## Отчёт исполнителя
+
+### Изолированный эксперимент E46, 2026-12-28 — назначение до запуска
+
+- **Основа:** `f69dfca6411d38ee8fa20d8d1f8c24f48f2c633d`, текущий чистый HEAD `work/journal-ffi-expectations` до этого docs-only этапа; новой постоянной тестовой опоры нет.
+- **Откуда / допуск до эксперимента:** независимый `gpt-6-astra`, `max`, `docs/work/journal-e08-review-20261228.md:142–209` основного клона; назначение координатора только на эти условия. Фактически `gpt-6.1-sol`, `xhigh`, без подагентов; окна 75%/27% переданы координатором.
+- **Цель / решение:** подтвердить runtime-видимость прежней порчи после здорового двадцатого `Core::open`, сохранив три startup-флага false, исходный like и нетронутые три старых r1_12-теста.
+- **Файлы:** в настоящем worktree только этот документ; в уникальном `/tmp/plinth-e46-probe-*/repo/` из `git archive` основы только ДОПИСАТЬ самостоятельный `probe_e46_damage_after_open_is_detectable` и локальные помощники к `core/ffi/src/r1_12_tests.rs`. Артефакты/логи/patch остаются внутри того же временного корня; build-каталоги не копируются. Все production, постоянные тесты, подключения, зависимости, матрица E01–E49 и прочие документы не меняются.
+- **Инварианты:** отдельный Scratch, прежний like и 2 000 catalog-файлов через прежний `before_the_twentieth_launch(..., false)`; до fault не вызывать `check_integrity`, метки нет. Только после здорового open записать FF ровно в `[length - 4096 * 6, length - 4096 * 3)`, длиной `4096 * 3`. Без PRAGMA/cache, удаления WAL/SHM, переоткрытия Core или ручного создания .damaged.
+- **Oracle / готово, когда:** настоящий `check_integrity` ровно `Damaged`, тот же Core читает like, детектор создаёт обычную непустую .damaged; после drop сохраняются bytes метки и опись db/WAL/SHM/journal/device. После fault нет дополнительных Database/Journal/Core open, кроме внутреннего read-only соединения check_integrity. Будущие A не исполняются.
+- **Проверки:** сначала поимённо три старых r1_12-теста в нетронутой временной копии, затем два отдельных точных прогона нового probe с независимыми Scratch; Rust `1.98.1`, `--locked --offline`, `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`, свой target внутри временного корня. Точный фильтр: `r1_12_tests::probe_e46_damage_after_open_is_detectable -- --exact --test-threads=1 --nocapture`. Итоговая проверка `git diff --check`; локальный коммит `-F` только документа, push координатору.
+- **Остановка:** любой Healthy/NotDue/Storage вместо Damaged, потеря like, отсутствие метки, расхождение условий или невоспроизводимость — отчёт Astra без подбора порчи/oracle; неожиданная ошибка сборки допускает одну исправительную попытку. Общие workspace/Android не назначены. Этот исследовательский этап не меняет поведение приложения: отдельный постоянный RED-тест не создаётся, три старых baseline и временный probe документируют только эксперимент; это не реализация барьера и не допуск новой пары detector/A.
+
+#### Промежуточные результаты E46
+
+Временный корень `/tmp/plinth-e46-probe-z640qes7`, материализован `git archive --format=tar f69dfca6411d38ee8fa20d8d1f8c24f48f2c633d` без build-каталогов; Rust `rustc 1.98.1 (48a229cea 2026-09-01)`, Cargo `1.98.1 (797e8a9bc 2026-08-05)`. Все артефакты и Scratch направлены внутрь корня через `CARGO_TARGET_DIR` и `TMPDIR`.
+
+В нетронутой временной копии три отдельные baseline-команды завершились exit=0: `r1_12_tests::the_core_opens_without_waiting_for_the_check` (2.46s), `r1_12_tests::damage_found_after_opening_is_repaired_on_the_next_open` (3.12s), `r1_12_tests::the_check_runs_only_when_due_and_once` (3.29s); каждый результат — 1 passed / 0 failed / 0 ignored / 248 filtered out. Первый заново собрал lib-test за 1m07s; исходный r1_12 перед append побайтово совпал с основой.
+
+Первый запуск нового probe остановился ДО runtime: exit=101, E0382 `borrow of moved value: name`, временный `r1_12_tests.rs:214`; строка inventory передавала String в `dir.0.join(name)`, одновременно форматируя имя. Используется единственная разрешённая исправительная попытка: только `join(&name)`; вход, порча и oracle не меняются. Исходный код и этот лог сохраняются отдельно во временном корне; успешный runtime ещё не заявлен.
+
+#### Команды и окружение E46
+
+Cwd cargo-команд: `/tmp/plinth-e46-probe-z640qes7/repo/core`. Для всех запусков environment:
+
+```text
+CARGO_TARGET_DIR=/tmp/plinth-e46-probe-z640qes7/target
+TMPDIR=/tmp/plinth-e46-probe-z640qes7/scratch
+CARGO_PROFILE_DEV_DEBUG=0
+CARGO_PROFILE_TEST_DEBUG=0
+```
+
+Материализация выполнена Python `tempfile.mkdtemp(prefix='plinth-e46-probe-')`, `repo.mkdir()`, затем subprocess `git archive --format=tar f69dfca6411d38ee8fa20d8d1f8c24f48f2c633d` из настоящего worktree в `baseline.tar` временного корня и `tarfile.open(...).extractall(repo, filter='data')`. `target`, `scratch`, `evidence` созданы там же. Никаких build-каталогов не переносилось; до сборки `repo/core/target` отсутствовал. Фактические запуски-обёртки: `python3 /tmp/plinth-e46-probe-z640qes7/run-baseline.py`, затем `python3 /tmp/plinth-e46-probe-z640qes7/run-probe.py` (первая сборка exit=101) и тот же `run-probe.py` после единственной коррекции (два независимых успешных процесса).
+
+Точные cargo argv baseline, по одной команде на нетронутой копии:
+
+```bash
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib r1_12_tests::the_core_opens_without_waiting_for_the_check -- --exact --test-threads=1 --nocapture
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib r1_12_tests::damage_found_after_opening_is_repaired_on_the_next_open -- --exact --test-threads=1 --nocapture
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib r1_12_tests::the_check_runs_only_when_due_and_once -- --exact --test-threads=1 --nocapture
+```
+
+Точный argv каждого нового запуска (оба после коррекции — отдельные cargo-процессы):
+
+```bash
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib r1_12_tests::probe_e46_damage_after_open_is_detectable -- --exact --test-threads=1 --nocapture
+```
+
+Для первого независимого runtime `PLINTH_E46_EVIDENCE_ROOT=/tmp/plinth-e46-probe-z640qes7/evidence/run-1`, для второго `/tmp/plinth-e46-probe-z640qes7/evidence/run-2`. Предварительное форматирование затронуло лишь добавляемый sidecar: `rustfmt +1.98.1 --edition 2024 --config newline_style=Unix /tmp/plinth-e46-probe-z640qes7/probe.rs`, exit=0. Затем оригинальные bytes `r1_12_tests.rs` от основы сохранены как `original-r1_12_tests.rs`; к файлу в repo дописан следующий код. Ни одна прежняя строка не менялась.
+
+#### Полный окончательный временный probe E46
+
+Это только добавление к `core/ffi/src/r1_12_tests.rs` временной копии; используются прежние imports, Scratch, `scanned` и `before_the_twentieth_launch`. Код не переносится в настоящую ветку и не становится постоянной защитой.
+
+```rust
+fn probe_e46_preserve_tree(
+    base: &std::path::Path,
+    source: &std::path::Path,
+    destination: &std::path::Path,
+    inventory: &mut Vec<String>,
+) {
+    fs::create_dir_all(destination).unwrap();
+    let mut entries: Vec<_> = fs::read_dir(source).unwrap().map(Result::unwrap).collect();
+    entries.sort_by_key(std::fs::DirEntry::file_name);
+    for entry in entries {
+        let path = entry.path();
+        let relative = path.strip_prefix(base).unwrap().display();
+        let metadata = fs::symlink_metadata(&path).unwrap();
+        if metadata.is_dir() {
+            inventory.push(format!("directory {relative}"));
+            probe_e46_preserve_tree(base, &path, &destination.join(entry.file_name()), inventory);
+        } else {
+            assert!(
+                metadata.file_type().is_file(),
+                "unexpected file type: {relative}"
+            );
+            inventory.push(format!("file {relative} bytes={}", metadata.len()));
+            fs::copy(&path, destination.join(entry.file_name())).unwrap();
+        }
+    }
+}
+
+#[test]
+fn probe_e46_damage_after_open_is_detectable() {
+    let dir = Scratch::new();
+    let track = TrackId::new();
+    before_the_twentieth_launch(&dir, track, false);
+    let core = Core::open(dir.path()).unwrap();
+    let report = core.startup_report().unwrap();
+    let flags = (
+        report.database_recovered,
+        report.restored_from_journal,
+        report.journal_started_over,
+    );
+    let liked_before = core.user_data(track).unwrap().liked;
+    let database = dir.0.join(DATABASE);
+    let marker = dir.0.join(format!("{DATABASE}.damaged"));
+    println!("scratch={} track={track}", dir.0.display());
+    println!(
+        "startup_flags={flags:?} liked_before={liked_before} marker_before={}",
+        marker.exists()
+    );
+    assert_eq!(flags, (false, false, false));
+    assert!(liked_before);
+    assert!(!marker.exists());
+
+    let length = fs::metadata(&database).unwrap().len();
+    let offset = length.checked_sub(4096 * 6).unwrap();
+    let end = offset + 4096 * 3;
+    println!(
+        "fault length={length} offset={offset} end_exclusive={end} bytes={}",
+        4096 * 3
+    );
+    {
+        let mut file = fs::OpenOptions::new().write(true).open(&database).unwrap();
+        file.seek(SeekFrom::Start(offset)).unwrap();
+        file.write_all(&[0xFF; 4096 * 3]).unwrap();
+    }
+    assert_eq!(fs::metadata(&database).unwrap().len(), length);
+
+    let outcome = core.check_integrity();
+    println!("check_integrity={outcome:?}");
+    assert_eq!(outcome.unwrap(), IntegrityOutcome::Damaged);
+    let liked_after = core.user_data(track).unwrap().liked;
+    println!("liked_after={liked_after}");
+    assert!(liked_after, "the same open core keeps the original like");
+    let metadata = fs::symlink_metadata(&marker).unwrap();
+    assert!(metadata.file_type().is_file());
+    assert!(metadata.len() > 0);
+    let marker_bytes = fs::read(&marker).unwrap();
+    println!(
+        "detector_marker_bytes={} hex={marker_bytes:02x?}",
+        marker_bytes.len()
+    );
+    drop(core);
+
+    assert_eq!(fs::read(&marker).unwrap(), marker_bytes);
+    let evidence = std::path::PathBuf::from(std::env::var_os("PLINTH_E46_EVIDENCE_ROOT").unwrap());
+    let saved = evidence.join(dir.0.file_name().unwrap());
+    assert!(!saved.exists(), "every probe needs independent evidence");
+    fs::create_dir_all(&saved).unwrap();
+    fs::write(saved.join("damaged.bytes"), &marker_bytes).unwrap();
+    let mut inventory = Vec::new();
+    for name in [
+        DATABASE.to_owned(),
+        format!("{DATABASE}-wal"),
+        format!("{DATABASE}-shm"),
+        "journal".to_owned(),
+        "device".to_owned(),
+    ] {
+        inventory.push(format!("exists {name}={}", dir.0.join(&name).exists()));
+    }
+    probe_e46_preserve_tree(&dir.0, &dir.0, &saved.join("state"), &mut inventory);
+    let inventory = inventory.join("\n") + "\n";
+    fs::write(saved.join("inventory.txt"), &inventory).unwrap();
+    println!(
+        "after_drop_inventory:\n{inventory}evidence={}",
+        saved.display()
+    );
+}
+```
+
+Изначальная отформатированная версия отличалась ровно одним `dir.0.join(name).exists()` вместо `dir.0.join(&name).exists()` в inventory; иных исправлений не было. Она не исполнилась: compiler E0382, `borrow of moved value: name`, строка 214, exit=101. Сохранены `probe-initial.rs`, `probe-initial.patch`, `probe-build-failure-1.log` и `probe-build-failure-1.json`. После единственной разрешённой коррекции новая сборка прошла за 2.06s; повторная cargo-команда закончила стадию сборки за 0.08s и действительно заново выполнила тест с новым Scratch.
+
+#### Точные наблюдения E46
+
+| Прогон | Независимый Scratch / TrackId | Поимённый исход |
+|---|---|---|
+| 1 | `scratch/plinth-core-01a2bd6c-f38e-716a-97a8-d3aadaf34ef9`; track `01a2bd6c-f38e-716a-97a8-d3abccbf5d50` | `r1_12_tests::probe_e46_damage_after_open_is_detectable ... ok`, exit=0, 1 passed / 0 failed / 0 ignored / 249 filtered out, runtime 1.83s |
+| 2 | `scratch/plinth-core-01a2bd6c-fb20-77f7-a074-26552d7ab28d`; track `01a2bd6c-fb20-77f7-a074-2656479b1975` | то же точное имя `... ok`, exit=0, 1 passed / 0 failed / 0 ignored / 249 filtered out, runtime 1.80s |
+
+Оба Scratch внутри указанного временного корня, с нуля подготовлены прежним `before_the_twentieth_launch(&dir, track, false)`, исходный like плюс 2 000 catalog-файлов. У обоих здоровый launch20: startup `(database_recovered=false, restored_from_journal=false, journal_started_over=false)`, `liked_before=true`, `.damaged` отсутствует. `check_integrity` до fault не вызывался.
+
+В ОБОИХ случаях SQL длиной ровно `2097152` bytes. Только ПОСЛЕ здорового открытия записаны ровно `12288` FF bytes: offset `2072576 = 2097152 - 4096 * 6`, half-open диапазон `[2072576, 2084864)`. Длина файла после fault прежняя. Ни страницы, ни объём, ни схема не подбирались; PRAGMA/cache не менялись; WAL/SHM не удалялись; Core не переоткрывался.
+
+В ОБОИХ случаях настоящий `core.check_integrity()` вывел ровно `Ok(Damaged)`; тот же Core после проверки прочитал `liked_after=true`. Детектор создал обычный непустой `library.db.damaged`, symlink_metadata file_type.is_file=true, 32 bytes. Содержимое bytes в обоих случаях ASCII `database disk image is malformed`, hex `6461746162617365206469736b20696d616765206973206d616c666f726d6564`. После штатного `drop(core)` bytes метки остались прежними, сохранены отдельно в `damaged.bytes` и внутри сырой копии всего синтетического набора `state/`.
+
+Опись после drop у обоих одинаковая (длины в bytes); отсутствующие WAL/SHM — наблюдение после штатного закрытия, ручного удаления не было:
+
+```text
+exists library.db=true
+exists library.db-wal=false
+exists library.db-shm=false
+exists journal=true
+exists device=true
+file device bytes=36
+directory journal
+file journal/snapshot bytes=26
+file journal/tail bytes=150
+file library.db bytes=2097152
+file library.db.damaged bytes=32
+file lock bytes=0
+```
+
+Сохранённые наборы:
+
+- `/tmp/plinth-e46-probe-z640qes7/evidence/run-1/plinth-core-01a2bd6c-f38e-716a-97a8-d3aadaf34ef9/`;
+- `/tmp/plinth-e46-probe-z640qes7/evidence/run-2/plinth-core-01a2bd6c-fb20-77f7-a074-26552d7ab28d/`.
+
+В каждом лежат `damaged.bytes`, `inventory.txt`, `state/`. Дополнительная проверка исключительно сырыми filesystem reads подтвердила у обеих копий длину SQL `2097152`, ровно FF во всём `[2072576,2084864)`, одинаковые 32 bytes `damaged.bytes` и `state/library.db.damaged`. После fault не было дополнительных Database/Journal/Core open, кроме внутреннего read-only соединения `check_integrity`; filesystem inventory/copy не открывали их через API. Будущие два A не выполнялись.
+
+Полные логи и артефакты только в `/tmp/plinth-e46-probe-z640qes7/`: `manifest.json`, `baseline.tar`, три `baseline-<старое имя>.log`, `baseline-results.json`, `run-baseline.py`, `run-probe.py`, `probe.rs`, `probe.patch`, исходная версия/ошибка выше, `probe-run-1.log`, `probe-run-2.log`, `probe-results.json`, `probe-format.log`, `original-r1_12_tests.rs`, `target/`, `scratch/`, `evidence/`. Проверка всех regular файлов archive относительно временного repo нашла ровно одно изменение: `core/ffi/src/r1_12_tests.rs`; старый файл целиком остался его побайтовым префиксом.
+
+#### Итог и ограничения E46
+
+Воспроизводимость заданного detector доказана дважды в этой среде на заданном SHA; все три старых baseline GREEN. Начальная ошибка компиляции и единственная коррекция явно сохранены. Постоянные тесты, production, зависимости и 49 строк матрицы прежние; нового тестового SHA нет. Для документации вместо искусственного RED выполнена проверка формата/согласованности; временный probe исследует текущее поведение, поэтому runtime RED ему не заявляется.
+
+Нужен следующий независимый `gpt-6-astra`, `max`, по этому конкретному доказательству. Новая постоянная пара E46 detector/A, её защитный SHA и реализация требуют отдельного узкого назначения; этот результат их не разрешает. Общие workspace/Android/CI, будущие A, recovery API, process-kill/power-loss не проверялись. E45/M101 и E47/M103 не менялись; E49/M110 остаются неснятыми блокерами. Push оставлен координатору. Проверки `python3 /tmp/plinth-e46-probe-z640qes7/check-report.py`, `git diff --exit-code f69dfca6411d38ee8fa20d8d1f8c24f48f2c633d -- core` и `git diff --check` прошли. Проверено 49/49 строк именно индивидуальной матрицы, все 65 E-строк всего документа и точное совпадение полного inline probe с временным `probe.rs`; в настоящем worktree меняется только этот документ. Первый текстовый verifier ошибочно ожидал 49 E-строк во всём документе и получил AssertionError: там также повторены 16 исторических результатов; строки старой/новой версии были одинаковы 65/65. Исправлена только область подсчёта verifier до раздела индивидуальной матрицы; эксперимент, его условия и исходы не менялись. Script и окончательный вывод — `check-report.py`, `check-report.log` внутри временного корня. Локальный docs-only коммит выполняется через `git commit -F /tmp/plinth-e46-probe-z640qes7/commit-message.txt`; его полный SHA сообщает Git координатору без самоссылки внутри файла. Push оставлен координатору.
+
 
 ### Изолированный E08, 2026-12-28 — работа планировщика
 
