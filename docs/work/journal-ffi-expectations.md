@@ -1,7 +1,7 @@
 # journal-ffi-expectations — разведение 49 прежних FFI-сценариев
 
-> План по `TEMPLATE.md`; действующий этап — постоянная защищённая пара E46.
-> Astra max и координатор разрешили только задание и `core/ffi/src/r1_12_tests.rs`.
+> План по `TEMPLATE.md`; действующий этап — отдельная проверка постоянной пары E46.
+> Координатор разрешил только проверки и отчёт в этом документе; исходники не менять.
 
 - **Ветка:** `work/journal-ffi-expectations` · **Ворктри:** `/home/puflik/src/Plinth-journal-ffi-expectations`.
 - **Основа:** `f4e66e2921fd8bfba4f0539037efc1ae2cc565ee`, ответвление корпуса FFI от `work/journal-ffi-schema-tests`, не текущий main.
@@ -14,7 +14,7 @@
 - **Планировщик защиты E21–E36, назначенный и фактический:** `gpt-6.1-sol`, `xhigh`, 2026-12-28; окна переданы координатором 41%/22%, действует разрешение Sol; подагентов нет.
 - **Планировщик E08, назначенный и фактический:** `gpt-6.1-sol`, `xhigh`, 2026-12-28; окна координатора 10%/17%, разрешение Sol действует; подагентов нет.
 - **Исследователь временного E46, назначенный и фактический:** `gpt-6.1-sol`, `xhigh`, 2026-12-28; окна координатора 75%/27%, разрешение Sol действует; подагентов нет.
-- **Основа постоянной пары E46:** `da0dc81f48b1815e917e03b54db74283a53c2700`; **коммит черновой защиты E46:** `d507849963d8ff89ee5a9e0243ea699dee6cf69d` — непроверенная постоянная пара, runtime/Clippy остановлены; требуется отдельное продолжение и Astra max до production.
+- **Основа постоянной пары E46:** `da0dc81f48b1815e917e03b54db74283a53c2700`; **коммит пары E46:** `d507849963d8ff89ee5a9e0243ea699dee6cf69d` — отдельное назначение ниже подтвердило runtime/Clippy, но выявленный координатором проектный fmt требует отдельной правки; независимое Astra max до production остаётся обязательным.
 - **Планировщик E46, назначенный и фактический:** `gpt-6.1-sol`, `xhigh`, 2026-12-28; окна координатора 13%/33%, разрешение Sol действует; подагентов нет.
 - **Исполнитель production:** этим документом не назначается и не допускается.
 - **План до реализации:** принятое Astra `gpt-6-astra`, `max`, ревью 16 тестов и допуск E08 — `journal-loss-16-review-20261228.md:56–71` основного клона; координатор назначил ровно этот этап. После новой E08-опоры требуется независимое Astra max до любого production.
@@ -72,9 +72,9 @@ A сохраняет все четыре предварительно прочи
 
 ## Файлы
 
-**Менять сейчас — ровно два файла:** `docs/work/journal-ffi-expectations.md` и `core/ffi/src/r1_12_tests.rs`; только E46, соответствующие комментарии и локальные test-only помощники. `scanned`, `before_the_twentieth_launch`, E45/M101 и E47/M103 побайтово прежние. Временный probe ниже остаётся историческим экспериментом.
+**Менять сейчас — только `docs/work/journal-ffi-expectations.md`:** отдельная проверка d507849 и отчёт, без правок исходников. Предыдущее назначение постоянной пары разрешало ровно два файла: этот документ и `core/ffi/src/r1_12_tests.rs`, только E46, соответствующие комментарии и локальные test-only помощники. `scanned`, `before_the_twentieth_launch`, E45/M101 и E47/M103 побайтово прежние. Временный probe ниже остаётся историческим экспериментом.
 
-**Защищённые тесты E46:** весь `core/ffi/src/r1_12_tests.rs` от `d507849963d8ff89ee5a9e0243ea699dee6cf69d`; это непроверенная черновая опора, не приёмка; исполнитель не меняет, не удаляет и не глушит эту защиту. E08 `7437714138ed6e57c2e07865bc9e42975494060c`, loss `f24c6718b608d4cecf4620048c09bb21d44f463a`, четыре прежние группы и все 49 исходных строк матрицы сохраняются. Production/API, прочие тесты, подключения, зависимости, E49/M110, main, merge/release и push вне назначения.
+**Защищённые тесты E46:** весь `core/ffi/src/r1_12_tests.rs` от `d507849963d8ff89ee5a9e0243ea699dee6cf69d`; runtime/Clippy подтверждены отдельным этапом ниже, проектный fmt и независимая приёмка ещё не завершены; исполнитель не меняет, не удаляет и не глушит эту защиту. E08 `7437714138ed6e57c2e07865bc9e42975494060c`, loss `f24c6718b608d4cecf4620048c09bb21d44f463a`, четыре прежние группы и все 49 исходных строк матрицы сохраняются. Production/API, прочие тесты, подключения, зависимости, E49/M110, main, merge/release и push вне назначения.
 
 **Историческое назначение E08 — ровно два файла:** `docs/work/journal-ffi-expectations.md` и `core/ffi/src/r9b_tests.rs`. Основа E08 — `15f02cbdacca3f3ec2abaddcd3b1127e993fd522`; в r9b заменить только прежний E08 двумя указанными преемниками, добавить необходимые локальные test-only inventory/refusal helpers. E07 и `block_snapshots` побайтово прежние. Защищённые `journal_loss_fixture.rs`/`journal_loss_tests.rs` от f24c6718, все остальные тесты/матрица/production/подключения/dependencies не меняются. Запрещены H/P других групп, E46, session/online, lower tests, recovery API, merges/releases; E49 не менять и не объявлять закрытым. Широкий список ниже этим назначением не активирован.
 
@@ -329,6 +329,51 @@ CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo +1.98.1 clippy --lock
 **Локальный коммит теста и задания:** `d507849963d8ff89ee5a9e0243ea699dee6cf69d`; содержит ровно два разрешённых файла. Этот последующий docs-only коммит фиксирует полный SHA без самоссылки и без изменения других опор. Push не выполнялся.
 
 Текущие артефакты: `/tmp/plinth-e46-protected-wwxrw3eb/assignment.json`, `original-task.md`, `original-r1_12_tests.rs`, `new-e46.rs`, `preparation-failure.log`, `fmt-fragment.log`, `fmt-fragment-correction.log`, `fmt-fragment-final.log`, `check-protection.py`, `protection.log`. Фактически выполнены подготовительный script/fragment fmt и `python3 /tmp/plinth-e46-protected-wwxrw3eb/check-protection.py`; содержательный runtime RED не заявляется. Независимое Astra max постоянной пары, полный workspace/Android/CI, E49/M110 и recovery остаются непроверенными. Коммиты только локальные, push не назначен.
+
+### Отдельная проверка постоянной E46, 2026-12-28 — новое назначение
+
+Назначенный и фактический проверяющий: `gpt-6.1-sol`, `xhigh`, окна координатора 21%/35%, без подагентов. Начальный чистый HEAD `1002d62d3ba0c0d99b56ca79e22f1776db6bc464`, ветка `work/journal-ffi-expectations`; зафиксированный исходник E46 `d507849963d8ff89ee5a9e0243ea699dee6cf69d`. Это отдельное назначение координатора только на исполнение проверок и отчёт после предыдущего стопа; история стопа выше сохранена.
+
+Координатор независимо подтвердил причину guard: 49 строк раздела индивидуальной матрицы и 16 отдельных результатов E21–E36. Все 65 сверены побайтово на da0dc81/d507849/1002d62 вместе с E07/E08, E45/E47 и 56 тестами. Новых правок guard или исходников нет и не разрешено. Менять только этот документ; production, все source-файлы, прежние опоры, строки матрицы и чужие изменения не затрагивать.
+
+По принятому Astra max назначению `journal-e46-probe-review-20261228.md:33–36` выполнить из `core/` четыре полных exact-имени отдельно и повторить detector вторым независимым процессом; Rust 1.98.1, --locked --offline, debug=0, --test-threads=1 --nocapture. Ожидается GREEN E45/E47/detector и содержательный runtime RED A после обеих попыток; любой неожиданный build/test/check failure — стоп без правок кода. Затем адресный строгий Clippy FFI, git diff --check, один локальный docs-only коммит --only -F; push не назначен. Логи нового этапа `/tmp/plinth-e46-verify-c5trg6jr`, TMPDIR `/tmp/plinth-e46-verify-c5trg6jr/scratch`; target остаётся собственным `core/target` назначенного worktree. Прежний fragment fmt GREEN относится к неизменному новому коду; повторное форматирование не назначено.
+
+#### Результаты отдельной проверки E46
+
+Координатор отдельно проверил `cargo +1.98.1 fmt -p plinth-ffi -- --check` на d507849: обнаружены 10 различий только в новой части E46 из-за `core/rustfmt.toml`; лог `/tmp/plinth-e46-check-6QRhq2Cs/fmt.log`. Прежний standalone fragment fmt GREEN не доказывает соответствие проектному rustfmt. Эти правки данным назначением запрещены и оставлены отдельному этапу после результатов runtime.
+
+Назначенные пять test-процессов и scoped Clippy завершены без неожиданных build/test-сбоев; поправок guard или исходников нет. Каждый точный test-filter выполнил один тест, 249 filtered, 0 ignored. Компиляция новой пары успешна (первый E45 test-profile 3.23s); последующие test-процессы использовали тот же готовый артефакт, каждый runtime действительно выполнен. Полный workspace не запускался.
+
+| Полное имя / запуск | Exit | Runtime | Итог / точный лог |
+|---|---:|---:|---|
+| `r1_12_tests::the_core_opens_without_waiting_for_the_check` | 0 | 1.90s | GREEN, 1 passed; `/tmp/plinth-e46-verify-c5trg6jr/E45.log` |
+| `r1_12_tests::the_check_runs_only_when_due_and_once` | 0 | 1.86s | GREEN, 1 passed; `/tmp/plinth-e46-verify-c5trg6jr/E47.log` |
+| `r1_12_tests::damage_detected_after_a_healthy_open_keeps_reads_working`, процесс 1 | 0 | 1.76s | GREEN, 1 passed; `/tmp/plinth-e46-verify-c5trg6jr/detector-1.log` |
+| `r1_12_tests::damage_detected_after_a_healthy_open_keeps_reads_working`, процесс 2 | 0 | 1.96s | GREEN, 1 passed; `/tmp/plinth-e46-verify-c5trg6jr/detector-2.log` |
+| `r1_12_tests::detected_damage_mark_refuses_next_open_without_repair_twice` | 101 | 2.00s | ожидаемый содержательный runtime RED, 1 failed после ОБЕИХ попыток; `/tmp/plinth-e46-verify-c5trg6jr/A.log` |
+
+Оба detector-процесса используют независимые Scratch и TrackId: `plinth-core-01a2bdf2-c4e8-7773-b663-f28264d7c32d` / `01a2bdf2-c4e8-7773-b663-f28300fe12d2` и `plinth-core-01a2bdf2-cc36-77a2-b70c-991fda11cf29` / `01a2bdf2-cc36-77a2-b70c-99202cd4c99a`. A имеет третий независимый набор: `plinth-core-01a2bdf2-d45e-7500-ba68-fa0a38c97e4d` / `01a2bdf2-d45e-7500-ba68-fa0b4849ceba`. Все Scratch находились в указанном TMPDIR. Во всех трёх рецептах launch20 дал `(false,false,false)`, liked_before=true, marker_before=false; затем запись 12 288 FF в `[2072576,2084864)` при неизменной длине SQL 2 097 152. Настоящий detector вернул `Ok(Damaged)`, тот же Core прочитал liked_after=true; обычная непустая метка содержит 32 bytes `database disk image is malformed`, bytes сохранены после drop.
+
+После каждого detector/drop опись включает корень/каталог journal, device=36 bytes, snapshot=26, tail=150, SQL=2 097 152 и marker=32. WAL/SHM отсутствуют в наблюдаемой описи после штатного закрытия; код их не удаляет. Для A эта опись снята до следующего открытия; ни дополнительного Database/Journal/Core open, ни ремонта входа тестом нет. Исключён лишь корневой обычный lock; сравниваются все типы/пути/bytes, symlink не обходятся.
+
+Обе назначенные A-попытки действительно выполнены без восстановления входа: `open #1: Ok(Core), closed, inventory_exact=false` и `open #2: Ok(Core), closed, inventory_exact=false`. После каждого ошибочный Core закрыт до capture; сравнение с ОДНОЙ исходной описью показало изменённые bytes `library.db` (теперь 249 856 bytes), исчезнувшую `library.db.damaged`, новый `library.db.corrupt-1798483139603` (2 097 152 bytes). Device/journal и их bytes не отличаются. Второе открытие видит уже изменённый первым набор, но проверяется относительно оригинала; поэтому обнаруживает те же три расхождения. Итоговый assert после двух попыток сообщает оба `expected Unavailable, actual Ok(Core)` и все шесть расхождений. Это ожидаемый RED существующего авторемонта, не compile/setup-сбой и не допуск исправлять production.
+
+Точные argv, cwd `/home/puflik/src/Plinth-journal-ffi-expectations/core`; environment для всех Cargo-команд: `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_TARGET_DIR=/home/puflik/src/Plinth-journal-ffi-expectations/core/target`, `TMPDIR=/tmp/plinth-e46-verify-c5trg6jr/scratch`:
+
+```bash
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib r1_12_tests::the_core_opens_without_waiting_for_the_check -- --exact --test-threads=1 --nocapture
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib r1_12_tests::the_check_runs_only_when_due_and_once -- --exact --test-threads=1 --nocapture
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib r1_12_tests::damage_detected_after_a_healthy_open_keeps_reads_working -- --exact --test-threads=1 --nocapture
+# отдельный второй процесс, независимые Scratch/TrackId
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib r1_12_tests::damage_detected_after_a_healthy_open_keeps_reads_working -- --exact --test-threads=1 --nocapture
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib r1_12_tests::detected_damage_mark_refuses_next_open_without_repair_twice -- --exact --test-threads=1 --nocapture
+cargo +1.98.1 clippy --locked --offline -p plinth-ffi --all-targets -- -D warnings
+```
+
+Clippy GREEN, exit=0, 2.00s Cargo-profile (`/tmp/plinth-e46-verify-c5trg6jr/clippy.log`). Обёртка `python3 -u /tmp/plinth-e46-verify-c5trg6jr/run-checks.py`, exit=0; принимает ожидаемый test exit=101 только у A, остальные exit=0. Все argv/коды/wall-time/log paths сохранены также в `results.json`; `assignment.json` фиксирует назначение и фактическую модель. Исходный `r1_12_tests.rs` не изменён относительно `d507849963d8ff89ee5a9e0243ea699dee6cf69d` (git diff пуст). Весь diff от начального 1002d62 содержит только этот документ, git diff --check exit=0. Локальный docs-only коммит --only -F без push; полный SHA сообщает Git после фиксации, самоссылки нет.
+
+**Ограничения / следующий допуск:** известные 10 проектных fmt-различий не исправлялись; прежний стоп и ошибочный guard не переписаны. Постоянная пара требует отдельной назначенной правки форматирования и независимого Astra max ревью итоговой опоры до production. CI/full workspace/Android, настоящие process-kill/power-loss, устойчивость marker на отключении питания и другие SQLite/платформы не испытывались; recovery и E49/M110 остаются открытыми.
+
 
 ### Изолированный эксперимент E46, 2026-12-28 — назначение до запуска
 
