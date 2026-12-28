@@ -3,7 +3,7 @@
 > Планировщик готовит только план, изготовитель и защищённые тесты.
 
 - **Ветка:** `work/journal-ffi-schema-tests` · **Ворктри:** `/home/puflik/src/Plinth-journal-ffi-schema-tests`
-- **Основа:** `work/journal-startup-guard` на `746a90104a5b116ddb4e61fdf7b57d5fc61a1fd6` · **Коммит тестов:** будет записан после первого коммита.
+- **Основа:** `work/journal-startup-guard` на `746a90104a5b116ddb4e61fdf7b57d5fc61a1fd6` · **Коммит тестов:** `ea7638f5498d93cf0e8aafa2a1809a0d59fc40ec` (первый в ветке).
 - **Откуда:** решение Astra `journal-ffi-schema-decision-20261228.md`, основной клон, 122 строки.
 - **Данные пользователя:** да; синтетические пары SQLite/журнал, миграции, WAL.
 - **Исследование и ревью:** `gpt-6-astra`, `max`.
@@ -101,3 +101,7 @@ bash tools/make_startup_schema_pairs.sh /absolute/path/to/NEW_OUTPUT
 - На окончательном корпусе свежий SQL-прогон: 3 passed/0 failed/0 ignored (0,05 с); свежий FFI: 6 passed/5 failed/0 ignored, 237 прежних тестов filtered (0,13 с). Это запрошенный исходный runtime-RED; после него исправлений production не делалось. Все 10 попыток подмен вернули Ok(Core), а полный контроль байтов показал изменение DB; WAL-подмена теряет WAL, схемы 1–3 мигрируют и создают backup.
 - Строгий Clippy новых library test/example и FFI lib/tests — GREEN; cargo fmt workspace — GREEN; bash -n, rustfmt driver, git diff --check — проверены отдельно. Прежние тесты, зависимости, исходные fixtures и прежние подключения не изменены; полный workspace не запускался, поскольку production и зависимости не менялись. CI и Astra max ревью ещё не выполнены, барьер не подключён, push ждёт координации.
 - Логи свежих прогонов: `/tmp/plinth-schema-sql-clean.log`, `/tmp/plinth-schema-ffi-clean.log`, `/tmp/plinth-schema-clippy-library.log`, `/tmp/plinth-schema-clippy-ffi.log`; изготовление `/tmp/plinth-schema-manufacture-clean.log`. Они не входят в защиту и могут исчезнуть; результаты выше самодостаточны.
+
+### Опорный коммит
+
+Первый коммит защиты: `ea7638f5498d93cf0e8aafa2a1809a0d59fc40ec`; содержит 56 разрешённых файлов: задача, 2 новых FFI-модуля, 4 строки cfg(test) mod в lib.rs, 48 файлов корпуса, SQL-тест/example и 2 изготовителя. Исполнитель не меняет ни один защищённый файл относительно этого SHA. Этот отчёт фиксирует SHA отдельным документационным коммитом; тесты и корпус после baseline не правились. Push пока не выполнялся.
