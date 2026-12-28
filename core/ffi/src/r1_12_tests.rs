@@ -90,17 +90,14 @@ fn detected_damage_mark_refuses_next_open_without_repair_twice() {
     let dir = Scratch::new();
     let track = TrackId::new();
     let expected = detect_damage_after_healthy_open(&dir, track);
-    const MESSAGE: &str =
-        "Невозможно определить актуальные данные библиотеки. Доступные исходные файлы сохранены.";
+    const MESSAGE: &str = "Невозможно определить актуальные данные библиотеки. Доступные исходные файлы сохранены.";
     let mut failures = Vec::new();
     for index in 1..=2 {
         let prefix = format!("open #{index}");
         let outcome = match Core::open(dir.path()) {
             Err(plinth_types::CoreError::Unavailable { message }) => {
                 if message != MESSAGE {
-                    failures.push(format!(
-                        "{prefix}: expected refusal message {MESSAGE:?}, actual {message:?}"
-                    ));
+                    failures.push(format!("{prefix}: expected refusal message {MESSAGE:?}, actual {message:?}"));
                 }
                 format!("Unavailable({message:?})")
             }
@@ -116,10 +113,7 @@ fn detected_damage_mark_refuses_next_open_without_repair_twice() {
         };
         match InputInventory::capture(&dir.0) {
             Ok(actual) => {
-                eprintln!(
-                    "{prefix}: {outcome}, inventory_exact={}",
-                    actual == expected
-                );
+                eprintln!("{prefix}: {outcome}, inventory_exact={}", actual == expected);
                 actual.print(&format!("after {prefix}"));
                 actual.compare(&expected, &prefix, &mut failures);
             }
@@ -136,19 +130,12 @@ fn detect_damage_after_healthy_open(dir: &Scratch, track: TrackId) -> InputInven
     before_the_twentieth_launch(dir, track, false);
     let core = Core::open(dir.path()).unwrap();
     let report = core.startup_report().unwrap();
-    let flags = (
-        report.database_recovered,
-        report.restored_from_journal,
-        report.journal_started_over,
-    );
+    let flags = (report.database_recovered, report.restored_from_journal, report.journal_started_over);
     let liked_before = core.user_data(track).unwrap().liked;
     let database = dir.0.join(DATABASE);
     let marker = dir.0.join(format!("{DATABASE}.damaged"));
     println!("scratch={} track={track}", dir.0.display());
-    println!(
-        "startup_flags={flags:?} liked_before={liked_before} marker_before={}",
-        marker.exists()
-    );
+    println!("startup_flags={flags:?} liked_before={liked_before} marker_before={}", marker.exists());
     assert_eq!(flags, (false, false, false));
     assert!(liked_before);
     assert!(!marker.exists());
@@ -156,10 +143,7 @@ fn detect_damage_after_healthy_open(dir: &Scratch, track: TrackId) -> InputInven
     let length = fs::metadata(&database).unwrap().len();
     let offset = length.checked_sub(4096 * 6).unwrap();
     let end = offset + 4096 * 3;
-    println!(
-        "fault length={length} offset={offset} end_exclusive={end} bytes={}",
-        4096 * 3
-    );
+    println!("fault length={length} offset={offset} end_exclusive={end} bytes={}", 4096 * 3);
     {
         let mut file = fs::OpenOptions::new().write(true).open(&database).unwrap();
         file.seek(SeekFrom::Start(offset)).unwrap();
@@ -177,16 +161,12 @@ fn detect_damage_after_healthy_open(dir: &Scratch, track: TrackId) -> InputInven
     assert!(metadata.file_type().is_file());
     assert!(metadata.len() > 0);
     let marker_bytes = fs::read(&marker).unwrap();
-    println!(
-        "detector_marker_bytes={} hex={marker_bytes:02x?}",
-        marker_bytes.len()
-    );
+    println!("detector_marker_bytes={} hex={marker_bytes:02x?}", marker_bytes.len());
     drop(core);
 
     assert!(fs::symlink_metadata(&marker).unwrap().file_type().is_file());
     assert_eq!(fs::read(&marker).unwrap(), marker_bytes);
-    let inventory =
-        InputInventory::capture(&dir.0).expect("initial input inventory must be readable");
+    let inventory = InputInventory::capture(&dir.0).expect("initial input inventory must be readable");
     inventory.print("after detector/drop, before next open");
     inventory
 }
@@ -210,11 +190,7 @@ impl InputInventory {
     }
 
     fn visit(&mut self, root: &std::path::Path, relative: &std::path::Path) -> std::io::Result<()> {
-        let path = if relative.as_os_str().is_empty() {
-            root.to_path_buf()
-        } else {
-            root.join(relative)
-        };
+        let path = if relative.as_os_str().is_empty() { root.to_path_buf() } else { root.join(relative) };
         let kind = fs::symlink_metadata(&path)?.file_type();
         // Исключается лишь обычный lock непосредственно в корне.
         if relative == std::path::Path::new("lock") && kind.is_file() {
@@ -256,10 +232,7 @@ impl InputInventory {
             match self.0.get(path) {
                 None => failures.push(format!("{prefix}: missing input {}", path.display())),
                 Some(actual) if actual != entry => {
-                    failures.push(format!(
-                        "{prefix}: input type, bytes or link changed: {}",
-                        path.display()
-                    ));
+                    failures.push(format!("{prefix}: input type, bytes or link changed: {}", path.display()));
                 }
                 Some(_) => {}
             }

@@ -1,7 +1,7 @@
 # journal-ffi-expectations — разведение 49 прежних FFI-сценариев
 
-> План по `TEMPLATE.md`; действующий этап — отдельная проверка постоянной пары E46.
-> Координатор разрешил только проверки и отчёт в этом документе; исходники не менять.
+> План по `TEMPLATE.md`; действующий этап — отдельное проектное форматирование пары E46.
+> Координатор разрешил только назначенное форматирование нового E46 и отчёт в этом документе.
 
 - **Ветка:** `work/journal-ffi-expectations` · **Ворктри:** `/home/puflik/src/Plinth-journal-ffi-expectations`.
 - **Основа:** `f4e66e2921fd8bfba4f0539037efc1ae2cc565ee`, ответвление корпуса FFI от `work/journal-ffi-schema-tests`, не текущий main.
@@ -373,6 +373,31 @@ cargo +1.98.1 clippy --locked --offline -p plinth-ffi --all-targets -- -D warnin
 Clippy GREEN, exit=0, 2.00s Cargo-profile (`/tmp/plinth-e46-verify-c5trg6jr/clippy.log`). Обёртка `python3 -u /tmp/plinth-e46-verify-c5trg6jr/run-checks.py`, exit=0; принимает ожидаемый test exit=101 только у A, остальные exit=0. Все argv/коды/wall-time/log paths сохранены также в `results.json`; `assignment.json` фиксирует назначение и фактическую модель. Исходный `r1_12_tests.rs` не изменён относительно `d507849963d8ff89ee5a9e0243ea699dee6cf69d` (git diff пуст). Весь diff от начального 1002d62 содержит только этот документ, git diff --check exit=0. Локальный docs-only коммит --only -F без push; полный SHA сообщает Git после фиксации, самоссылки нет.
 
 **Ограничения / следующий допуск:** известные 10 проектных fmt-различий не исправлялись; прежний стоп и ошибочный guard не переписаны. Постоянная пара требует отдельной назначенной правки форматирования и независимого Astra max ревью итоговой опоры до production. CI/full workspace/Android, настоящие process-kill/power-loss, устойчивость marker на отключении питания и другие SQLite/платформы не испытывались; recovery и E49/M110 остаются открытыми.
+
+
+### Проектное форматирование постоянной E46, 2026-12-28 — отдельное назначение
+
+Назначенный и фактический планировщик `gpt-6.1-sol`, `xhigh`, окна координатора 30%/36%, без подагентов. Начальный чистый HEAD `5a3dd43a32e43ad1933addf7da0b41c73b2416df`, тот же worktree/ветка. Координатор отдельно разрешил ровно одну форматирующую коррекцию нового E46: из `core/` выполнить `rustfmt +1.98.1 --config-path ./rustfmt.toml ffi/src/r1_12_tests.rs`; результат должен совпасть по cmp с `/tmp/plinth-e46-check-6QRhq2Cs/approved-rustfmt.rs`. Разрешены только этот документ и форматирование новой части `core/ffi/src/r1_12_tests.rs`; остальные источники/защиты, 49 исходных строк матрицы и 16 результатов E21–E36 неизменны. Назначение записано до правки.
+
+Затем проектный `cargo +1.98.1 fmt -p plinth-ffi -- --check`, прежние пять точных test-процессов и адресный строгий Clippy FFI на итоговом файле; ожидаем GREEN E45/E47/detector дважды и содержательный runtime RED A после обеих попыток. Любой неожиданный сбой — стоп/отчёт без других правок. Логи `/tmp/plinth-e46-format-fbkr3e4w`, собственный target прежнего worktree, TMPDIR `/tmp/plinth-e46-format-fbkr3e4w/scratch`. Первый локальный коммит --only -F содержит тест+задание; следующий docs-only фиксирует полный защитный SHA. Историю не переписывать, push не назначен. Предыдущий runtime и история стопа сохраняются; независимое Astra max итоговой опоры остаётся обязательным до production.
+
+#### Итог проектного форматирования E46
+
+Назначенное форматирование выполнено ровно одной командой, exit=0; `cmp` с одобренным `/tmp/plinth-e46-check-6QRhq2Cs/approved-rustfmt.rs` exit=0. `cargo +1.98.1 fmt -p plinth-ffi -- --check` GREEN, exit=0. Просмотренный diff теста содержит только 10 форматирующих изменений новой части E46; E45/E47 и их подготовка побайтово прежние, другие исходники не менялись. Логи: `/tmp/plinth-e46-format-fbkr3e4w/fmt-apply.log`, `cmp-approved.log`, `fmt-check.log`; точные argv/коды — `format-results.json` того же корня.
+
+| Полное имя / запуск итогового файла | Exit | Runtime | Итог / лог в `/tmp/plinth-e46-format-fbkr3e4w/` |
+|---|---:|---:|---|
+| `r1_12_tests::the_core_opens_without_waiting_for_the_check` | 0 | 1.81s | GREEN, `E45.log` |
+| `r1_12_tests::the_check_runs_only_when_due_and_once` | 0 | 1.83s | GREEN, `E47.log` |
+| `r1_12_tests::damage_detected_after_a_healthy_open_keeps_reads_working`, процесс 1 | 0 | 1.88s | GREEN, `detector-1.log` |
+| `r1_12_tests::damage_detected_after_a_healthy_open_keeps_reads_working`, процесс 2 | 0 | 1.79s | GREEN, `detector-2.log` |
+| `r1_12_tests::detected_damage_mark_refuses_next_open_without_repair_twice` | 101 | 1.96s | ожидаемый содержательный runtime RED, `A.log` |
+
+Каждый test-процесс выполнил ровно один тест, 249 filtered, 0 ignored. Все три независимые подготовки detector/A сохранили `(false,false,false)`, исходный like=true, отсутствие marker до fault; после open записаны ровно 12 288 FF в `[2072576,2084864)` при SQL 2 097 152 bytes. Настоящий check=Damaged, чтение того же like и detector-marker=32 bytes подтверждены; marker bytes сохраняются после drop. Два самостоятельных detector Scratch имеют разные ID `01a2bdf5-f254-7490-b82b-1d8e6c5b1c90` и `01a2bdf5-fa1f-70bd-a2b6-2b7f28e387f6`; третий A Scratch `01a2bdf6-019c-74b1-806f-48a4be6f2547`.
+
+Обе A-попытки выполнились и вернули `Ok(Core), closed, inventory_exact=false`. После каждой против одной исходной описи выявлены: SQL изменён на 249 856 bytes, marker исчез, создан `library.db.corrupt-1798483347752` длиной 2 097 152 bytes. Device/journal bytes неизменны. Итоговый assert после двух попыток, без восстановления входа между ними, сохранил ожидаемый RED авторемонта; compile/setup-сбоев нет. Строгий `cargo +1.98.1 clippy --locked --offline -p plinth-ffi --all-targets -- -D warnings` GREEN, exit=0 (`clippy.log`).
+
+Пять точных test argv совпадают с предыдущим отдельным этапом; все выполнялись из назначенного `core/` с `--locked --offline`, `--exact --test-threads=1 --nocapture`, debug=0, собственным `core/target` и новым TMPDIR `/tmp/plinth-e46-format-fbkr3e4w/scratch`. Полные argv, exit и wall-time записаны в `results.json`; обёртки `run-format-and-checks.py` и `run-checks.py` того же корня завершились exit=0. Изменены только разрешённые тест/задание; исходные 49+16 строк не тронуты. Git diff --check exit=0. Итоговый тест+задание фиксируются отдельным локальным коммитом; полный защитный SHA следует отдельным docs-only коммитом без самоссылки и без push. Предыдущая d507849 остаётся исторической опорой до форматирования; E08/loss и четыре прежние группы сохраняются. Независимое Astra max окончательной опоры ещё требуется; production/CI/full workspace/Android, crash/power-loss и E49/M110 этим этапом не закрываются.
 
 
 ### Изолированный эксперимент E46, 2026-12-28 — назначение до запуска
