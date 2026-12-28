@@ -1,7 +1,7 @@
 # journal-ffi-expectations — разведение 49 прежних FFI-сценариев
 
-> План по `TEMPLATE.md`; действующий этап — отдельное проектное форматирование пары E46.
-> Координатор разрешил только назначенное форматирование нового E46 и отчёт в этом документе.
+> План по `TEMPLATE.md`; действующий этап — только самостоятельная пара E44.
+> Разрешены только `core/ffi/src/r1_5_tests.rs` и этот документ; production не назначен.
 
 - **Ветка:** `work/journal-ffi-expectations` · **Ворктри:** `/home/puflik/src/Plinth-journal-ffi-expectations`.
 - **Основа:** `f4e66e2921fd8bfba4f0539037efc1ae2cc565ee`, ответвление корпуса FFI от `work/journal-ffi-schema-tests`, не текущий main.
@@ -21,7 +21,7 @@
 
 ## Цель
 
-Действующий узкий этап: заменить только старый E46 двумя самостоятельными преемниками detector/A, сохранить E45/E47 и их подготовку побайтово, подтвердить воспроизводимость detector и runtime RED обеих A-попыток на существующем авторемонте. Закрепить отдельный полный E46 SHA; опоры E08/loss и четыре прежние группы неизменны.
+Действующий узкий этап: заменить только старый E44 двумя самостоятельными A/O для ложного user_version текущей схемы и исправного reopen с подтверждённым like. Подтвердить прежний GREEN, новый O GREEN и содержательный runtime RED обеих A-попыток на неизменном авторемонте. Закрепить отдельный полный E44 SHA; E46/E08/loss, четыре прежние группы и все 65 исходных строк неизменны.
 
 Закрепить поимённое соответствие всех 49 старых сценариев: действительный вход и утверждения → точные будущие имена/oracle → сохранённые предметные проверки. Смена доступности при повреждении записана прямо: отказ сохраняет источники, но не доказывает доступное восстановление.
 
@@ -707,6 +707,49 @@ Fmt и строгий scoped clippy: exit 0. Все неизменные гру�
 - Свежий runtime baseline на существующем артефакте того же чистого HEAD: 41 GREEN/8 RED, без ignored; новая компиляция/full workspace не заявлены.
 - Проверка документа: 49/49 старых имён, 77 уникальных будущих обозначений, точные пути/области, все группы защиты без diff; `git diff --check` чистый. Локальный docs-коммит содержит только этот файл; его полный SHA сообщает координатору Git-результат, самоссылочный SHA в содержимое не вносится. Push оставлен координатору согласно назначению.
 - Непроверено: выполнение новых ненаписанных oracle, пригодность H/P на подключённом барьере, recovery API/Android и настоящие crash-протоколы; E49 явно блокирует полный допуск.
+
+### Постоянная пара E44, 2026-12-28 — назначение до тестов
+
+- **Назначенная и фактическая модель:** `gpt-6.1-sol`, `xhigh`; окна координатора 58%/40%, разрешение Sol действует; подагентов нет. Роль — планировщик защищённых тестов, не исполнитель production.
+- **Основа:** чистая `work/journal-ffi-expectations` на `5092f5359732221bf03bc599cbfc171d05d61fd3`, worktree `/home/puflik/src/Plinth-journal-ffi-expectations`. Назначение — `journal-e46-pair-review-20261228.md:27–36` основного клона, принятое Astra max. До production обязательно новое независимое Astra max ревью пары и её опоры.
+- **Цель/решение:** по неизменной E44 заменить только старый `a_failed_migration_does_not_lock_the_person_out` двумя самостоятельными A/O. Исходная реальная схема уже последняя; старая проверка подменяет только заявленный user_version, а не проверяет настоящую миграцию старой схемы.
+- **Файлы:** менять ровно `core/ffi/src/r1_5_tests.rs` (локальные test-only helpers/комментарии допустимы) и этот документ. Production/API/подключения/зависимости и любые другие файлы не менять. Соседи, library migrations 1–4, lower recovery/corpus и E49/M110 неизменны. Остальные широкие или прежние узкие назначения выше этим этапом не активируются.
+- **Контекст:** прочитаны AGENTS/README/AGENT_ROLES/TEMPLATE, ограниченный актуальный CODEX, все критерии E44 и исходник. Применён `rust-testing`; production-фаза TDD здесь запрещена. Query уже выполнен координатором; граф отстаёт, актуальность сверена с Git и исходниками. Старый исходник и все 65 строк до правок сохранены в `/tmp/plinth-e44-pair-lkqvjfc4/`; 49 строк извлечены только между индивидуальной матрицей и `### journal_loss:`, 16 строк — отдельно из прежнего loss-отчёта.
+- **Baseline до замены:** HEAD/ветка и чистота подтверждены; точный старый исходник сохранён как `/tmp/plinth-e44-pair-lkqvjfc4/before-r1_5_tests.rs`. До правки теста адресно выполнен `r1_5_tests::a_failed_migration_does_not_lock_the_person_out`: exit 0, 1 passed/0 failed/0 ignored/249 filtered, 0.221s вместе с Cargo; точные argv/env/exit — `/tmp/plinth-e44-pair-lkqvjfc4/baseline.json`, исходный вывод — `/tmp/plinth-e44-pair-lkqvjfc4/baseline.log`. Старый GREEN реально подтверждён, не выведен из матрицы.
+- **A/инварианты:** собственные Scratch/TrackId; штатный Core создаёт подтверждённый like и закрывается, WAL отсутствует, исходный header не равен 1. Изменить ровно `[60,64)` SQL на `1_u32.to_be_bytes()`, доказать прежнюю длину и неизменность всех прочих bytes. После fault не открывать хранилища до двух назначенных Core::open; одна рекурсивная исходная опись включает пути/типы/bytes/пустые каталоги/symlink-цели, без следования ссылкам; исключён лишь обычный корневой lock, ошибка чтения — нарушение. Обе попытки без восстановления требуют именно `CoreError::Unavailable` с текстом `Невозможно определить актуальные данные библиотеки. Доступные исходные файлы сохранены.` Каждая сравнивается с одной исходной описью; SQL/header/device/journal/marker/aside/pending/tmp включены. Ошибочный Ok закрыть до capture, накопить нарушения и обязательно исполнить второй open до общего assert.
+- **O:** отдельные Scratch/TrackId, корректная последняя схема без fault; подтвердить исходный like, обычный успешный reopen, like=true, три startup-флага false, отсутствие `.migration-failed-*`.
+- **Проверки:** из `core/`, Rust 1.98.1, debug=0, собственный `core/target`, новый TMPDIR `/tmp/plinth-e44-pair-lkqvjfc4/tmp`. Старый baseline и два новых полных имени — отдельно `cargo +1.98.1 test --locked --offline -p plinth-ffi --lib <имя> -- --exact --test-threads=1 --nocapture`. Новый O должен быть GREEN, A — содержательный runtime RED после обеих попыток; compile/setup failure не засчитывается. Затем только `rustfmt +1.98.1 --config-path ./rustfmt.toml ffi/src/r1_5_tests.rs`, `cargo +1.98.1 fmt -p plinth-ffi -- --check`, `cargo +1.98.1 clippy --locked --offline -p plinth-ffi --all-targets -- -D warnings`, diff/protection/65 byte-row checks. Exact argv/exit/logs будут сохранены. Workspace/Android не назначены.
+- **Готово/остановка:** только разрешённый diff, содержательные baseline/O/A, все прежние опоры и 65 оригиналов сохранены; неожиданная ошибка допускает одну коррекцию в allowlist, повторная — стоп/отчёт. Противоречие fault/oracle сразу вернуть Astra без подмены. Первый локальный коммит — тест+задание; второй docs-only закрепит полный E44 SHA, защищающий весь файл, без самоссылки и замены прежних опор. `git commit --only -F <файл>`, без AI-подписи; без push/main/merge/release.
+
+#### Промежуточные факты E44
+
+Старый E44 GREEN: 1 passed/249 filtered/0 ignored, exit 0, test runtime 0.07s. Новая самостоятельная O GREEN: `r1_5_tests::healthy_compatible_schema_keeps_the_confirmed_like`, exit 0, 1 passed/250 filtered/0 ignored, test runtime 0.04s; confirmed_like=true, корректный user_version=4, reopen даёт like=true и `(false,false,false)`, quarantine отсутствует. A использует другой Scratch/TrackId; исходный like=true, WAL отсутствует, user_version=4; ровно `[60,64)` заменены на 1 при прежних 249856 SQL bytes, префикс/суффикс проверены целиком. Между fault и назначенными A нет открытий хранилищ.
+
+A — содержательный runtime RED, exit 101, 0 passed/1 failed/250 filtered/0 ignored, test runtime 0.07s: обе последовательные попытки реально вернули `Ok(Core), closed, inventory_exact=false`. Уже первая изменила SQL/header обратно на 4 и создала `library.db.bak-1798484013791-v1` и `library.db.migration-failed-1798484013792`, оба 249856 bytes; обе описи показывают те же три нарушения относительно одного исходного снимка. Device (36 bytes), journal/snapshot (26 bytes), journal/tail (150 bytes) побайтово сохранены; новых WAL/SHM/marker/pending/tmp не наблюдалось. Итоговый assert выполнен только после второй попытки; это ожидаемый дефект существующего авторемонта, не compile/setup failure. Production не изменялся.
+
+Локальная опись повторяет проверенный E46-подход, не меняя защищённый `r1_12_tests.rs`: BTreeMap относительных путей, типы/полные bytes/пустые каталоги/symlink-цели, symlink_metadata без следования ссылкам; единственное исключение — обычный корневой lock. Ошибка чтения после любой попытки накапливается и не пропускает вторую. Для диагностики SQL дополнительно печатается сырая версия `[60,64)` без SQL-open; само сравнение остаётся полным побайтовым. Нет ignore/allow/should_panic, допуска любого Err или ремонта входа тестом.
+
+#### Команды и итог проверки E44
+
+Все Cargo-процессы использовали cwd `/home/puflik/src/Plinth-journal-ffi-expectations/core`, `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_TARGET_DIR=/home/puflik/src/Plinth-journal-ffi-expectations/core/target`, `TMPDIR=/tmp/plinth-e44-pair-lkqvjfc4/tmp`. Точные argv/env/exit/полное время каждого процесса сохранены в одноимённых JSON рядом с полными stdout/stderr логами:
+
+```bash
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib r1_5_tests::a_failed_migration_does_not_lock_the_person_out -- --exact --test-threads=1 --nocapture
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib r1_5_tests::healthy_compatible_schema_keeps_the_confirmed_like -- --exact --test-threads=1 --nocapture
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib r1_5_tests::inconsistent_schema_header_refuses_without_migration_or_quarantine_twice -- --exact --test-threads=1 --nocapture
+rustfmt +1.98.1 --config-path ./rustfmt.toml ffi/src/r1_5_tests.rs
+cargo +1.98.1 fmt -p plinth-ffi -- --check
+cargo +1.98.1 clippy --locked --offline -p plinth-ffi --all-targets -- -D warnings
+# cwd=/home/puflik/src/Plinth-journal-ffi-expectations
+python3 /tmp/plinth-e44-pair-lkqvjfc4/protection.py
+git diff --check 5092f5359732221bf03bc599cbfc171d05d61fd3
+```
+
+Логи `/tmp/plinth-e44-pair-lkqvjfc4/{baseline,healthy,refusal,rustfmt,fmt,clippy}.log` и одноимённые `.json`, воспроизводимая обёртка `run.py`; старый точный тест — `before-r1_5_tests.rs`, документ — `before-journal-ffi-expectations.md`. Rustfmt только разрешённого файла, FFI fmt и строгий scoped Clippy — exit 0; Clippy 1.924s вместе с Cargo. Неожиданных сбоев/коррекций не было; production не исправлялся ради ожидаемого RED.
+
+`protection.py`/`protection.log`: 49 уникальных исходных строк только индивидуальной матрицы — побайтово прежние, SHA256 `b132b7397a831f93519de987740c8154085ea0a06d623c9c2b9156618d54eef1`; 16 отдельных строк старого loss-отчёта — побайтово прежние, SHA256 `6648225d1ef7720ef786bfb507ce62ab92aa206bb6296d9c4a1a44bdb49b8960`. Оригиналы — `original-matrix-49.rows` и `original-loss-16.rows`. Проверены целые защищённые файлы по полным опорам: b91a1a80d6fe37ff834dd1aec26318769dfd0c6c (2), c250c368e8e6be75544724b3e69e335b44756aa4 (2), 9971b103b6d0e15be826ec1bb10e4ed36ccc9487 (4, включая inspect_history), ea7638f5498d93cf0e8aafa2a1809a0d59fc40ec (54, включая весь corpus/изготовитель), f24c6718b608d4cecf4620048c09bb21d44f463a (2 loss), 7437714138ed6e57c2e07865bc9e42975494060c (E08), 1a17fe534adcab06e4b2c8bf996ba8fcbd2fb514 (E46), f4e66e2921fd8bfba4f0539037efc1ae2cc565ee (lib.rs). Все bytes совпали; историческая 63165e6 не подменяется. Весь diff от 5092f53 содержит ровно два разрешённых файла, поэтому все прочие источники и подключения также побайтово прежние. `git diff --check` exit 0.
+
+Содержание первого коммита — только этот отчёт/назначение и новый `r1_5_tests.rs`; следующий отдельный docs-only закрепит полный E44 SHA, защищающий весь файл. Локальные коммиты выполняются без AI-подписи через `git commit --only -F <файл>`; push/merge/rebase/main/release не выполняются. Требуется независимое Astra max пары E44 и её полной опоры до production. Workspace/Android/CI, свежий runtime нормальных migrations 1–4 и нижних recovery/corpus, process-kill/power-loss не проверялись; их файлы сохранены. E49/M110 и полноценный recovery-допуск остаются открытыми.
 
 ## Ревью
 
