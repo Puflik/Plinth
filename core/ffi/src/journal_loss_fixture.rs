@@ -1,5 +1,6 @@
 //! Искусственные данные и наблюдения для journal-loss; production не меняется.
 
+use std::collections::BTreeMap;
 use std::fmt::Debug;
 use std::fs;
 use std::io;
@@ -95,6 +96,67 @@ pub(super) enum Fault {
     MissingSnapshot,
     MissingTail,
     DamagedSnapshot,
+}
+
+#[derive(PartialEq, Eq)]
+struct InputInventory(BTreeMap<PathBuf, InputEntry>);
+
+#[derive(PartialEq, Eq)]
+enum InputEntry {
+    Directory,
+    File(Vec<u8>),
+    Symlink(PathBuf),
+    Other(fs::FileType),
+}
+
+impl InputInventory {
+    fn capture(root: &Path) -> io::Result<Self> {
+        let mut inventory = Self(BTreeMap::new());
+        inventory.visit(root, Path::new(""))?;
+        Ok(inventory)
+    }
+
+    fn visit(&mut self, root: &Path, relative: &Path) -> io::Result<()> {
+        let path = if relative.as_os_str().is_empty() { root.to_path_buf() } else { root.join(relative) };
+        let kind = fs::symlink_metadata(&path)?.file_type();
+        // Исключение относится только к обычному lock в самом корне.
+        if relative == Path::new("lock") && kind.is_file() {
+            return Ok(());
+        }
+        let entry = if kind.is_symlink() {
+            InputEntry::Symlink(fs::read_link(&path)?)
+        } else if kind.is_dir() {
+            InputEntry::Directory
+        } else if kind.is_file() {
+            InputEntry::File(fs::read(&path)?)
+        } else {
+            InputEntry::Other(kind)
+        };
+        self.0.insert(relative.to_path_buf(), entry);
+        if kind.is_dir() {
+            for child in fs::read_dir(&path)? {
+                self.visit(root, &relative.join(child?.file_name()))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn compare(&self, expected: &Self, prefix: &str, failures: &mut Vec<String>) {
+        for (path, entry) in &expected.0 {
+            match self.0.get(path) {
+                None => failures.push(format!("{prefix}: missing input {}", path.display())),
+                Some(actual) if actual != entry => {
+                    failures.push(format!("{prefix}: input type, bytes or link changed: {}", path.display()));
+                }
+                Some(_) => {}
+            }
+        }
+        for path in self.0.keys() {
+            if !expected.0.contains_key(path) {
+                failures.push(format!("{prefix}: unexpected input {}", path.display()));
+            }
+        }
+    }
 }
 
 pub(super) struct Fixture {
@@ -241,6 +303,40 @@ impl Fixture {
         assert_eq!(closed_database(&self.dir), self.stale_database);
     }
 
+    pub(super) fn verify_refusal_twice(&self) {
+        const MESSAGE: &str = "Невозможно определить актуальные данные библиотеки. Доступные исходные файлы сохранены.";
+        // Только чтение bytes: fault/rewind уже завершены, все writer закрыты.
+        closed_database(&self.dir);
+        let expected = InputInventory::capture(&self.dir.0).expect("initial input inventory must be readable");
+        let mut failures = Vec::new();
+        for index in 0..2 {
+            let prefix = format!("open #{}", index + 1);
+            let outcome = match Core::open(self.dir.path()) {
+                Err(CoreError::Unavailable { message }) => {
+                    check(&message.as_str(), &MESSAGE, &format!("{prefix}: refusal message"), &mut failures);
+                    format!("Unavailable({message:?})")
+                }
+                Err(error) => {
+                    failures.push(format!("{prefix}: expected Unavailable, actual {error:?}"));
+                    format!("{error:?}")
+                }
+                Ok(core) => {
+                    drop(core);
+                    failures.push(format!("{prefix}: expected Unavailable, actual Ok(Core)"));
+                    "Ok(Core), closed".to_owned()
+                }
+            };
+            match InputInventory::capture(&self.dir.0) {
+                Ok(actual) => {
+                    eprintln!("{prefix}: {outcome}, inventory_exact={}", actual == expected);
+                    actual.compare(&expected, &prefix, &mut failures);
+                }
+                Err(error) => failures.push(format!("{prefix}: input inventory unreadable: {error}")),
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
     pub(super) fn verify_twice(&self, reports: Option<[StartupReport; 2]>) {
         let mut failures = Vec::new();
         // Ни первое расхождение, ни ошибка open/read не пропускает второй запуск.
@@ -335,8 +431,4 @@ fn files(dir: &Path) -> io::Result<Vec<(PathBuf, Vec<u8>)>> {
 
 pub(super) fn ordinary_report() -> StartupReport {
     StartupReport { database_recovered: false, restored_from_journal: false, journal_started_over: false }
-}
-
-pub(super) fn restored_report() -> StartupReport {
-    StartupReport { restored_from_journal: true, ..ordinary_report() }
 }

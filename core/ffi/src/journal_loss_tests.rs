@@ -1,13 +1,19 @@
-//! Защищённый runtime RED: Core::open при потере переносимого журнала.
+//! Защищённый runtime RED: консервативный отказ при неоднозначных данных библиотеки.
 //! Способ исправления и будущий API выбора версии здесь не задаются.
 
 use crate::StartupReport;
-use crate::journal_loss_fixture::{Compact, Fault, Fixture, ordinary_report, restored_report};
+use crate::journal_loss_fixture::{Compact, Fault, Fixture, ordinary_report};
 
 fn retained(compact: Compact, fault: Fault, deletions: bool, reports: Option<[StartupReport; 2]>) {
     let mut fixture = Fixture::populated(compact, deletions);
     fixture.fault(fault);
     fixture.verify_twice(reports);
+}
+
+fn refused(compact: Compact, fault: Fault, deletions: bool) {
+    let mut fixture = Fixture::populated(compact, deletions);
+    fixture.fault(fault);
+    fixture.verify_refusal_twice();
 }
 
 #[test]
@@ -21,43 +27,38 @@ fn intact_snapshot_and_newer_tail_keep_exact_data_twice() {
 }
 
 #[test]
-fn damaged_snapshot_recovers_sqlite_data_and_preserves_input_twice() {
-    retained(
-        Compact::AfterLatest,
-        Fault::DamagedSnapshot,
-        false,
-        Some([StartupReport { journal_started_over: true, ..restored_report() }, ordinary_report()]),
-    );
+fn damaged_snapshot_refuses_and_preserves_latest_sql_inputs_twice() {
+    refused(Compact::AfterLatest, Fault::DamagedSnapshot, false);
 }
 
 #[test]
-fn missing_journal_directory_keeps_intact_sqlite_data_twice() {
-    retained(Compact::AfterLatest, Fault::MissingDirectory, false, None);
+fn missing_journal_directory_refuses_and_preserves_latest_sql_inputs_twice() {
+    refused(Compact::AfterLatest, Fault::MissingDirectory, false);
 }
 
 #[test]
-fn empty_replacement_journal_keeps_intact_sqlite_data_twice() {
-    retained(Compact::AfterLatest, Fault::EmptyDirectory, false, None);
+fn empty_replacement_journal_refuses_and_stays_empty_twice() {
+    refused(Compact::AfterLatest, Fault::EmptyDirectory, false);
 }
 
 #[test]
-fn missing_compacted_snapshot_keeps_intact_sqlite_data_twice() {
-    retained(Compact::AfterLatest, Fault::MissingSnapshot, false, None);
+fn missing_compacted_snapshot_refuses_and_preserves_all_inputs_twice() {
+    refused(Compact::AfterLatest, Fault::MissingSnapshot, false);
 }
 
 #[test]
-fn missing_only_tail_keeps_intact_sqlite_data_twice() {
-    retained(Compact::Never, Fault::MissingTail, false, None);
+fn missing_only_tail_refuses_without_creating_a_snapshot_or_tail_twice() {
+    refused(Compact::Never, Fault::MissingTail, false);
 }
 
 #[test]
-fn missing_snapshot_with_newer_tail_keeps_intact_sqlite_data_twice() {
-    retained(Compact::BeforeLatest, Fault::MissingSnapshot, false, None);
+fn missing_snapshot_with_newer_tail_refuses_and_preserves_all_inputs_twice() {
+    refused(Compact::BeforeLatest, Fault::MissingSnapshot, false);
 }
 
 #[test]
-fn missing_newer_tail_above_old_snapshot_keeps_latest_data_twice() {
-    retained(Compact::BeforeLatest, Fault::MissingTail, false, None);
+fn missing_newer_tail_above_old_snapshot_refuses_and_preserves_latest_sql_twice() {
+    refused(Compact::BeforeLatest, Fault::MissingTail, false);
 }
 
 #[test]
@@ -66,42 +67,37 @@ fn new_empty_installation_stays_empty_without_recovery_twice() {
 }
 
 #[test]
-fn lagging_sqlite_recovers_new_operations_from_snapshot_and_tail_twice() {
+fn lagging_sqlite_with_new_operations_refuses_and_preserves_both_versions_twice() {
     let fixture = Fixture::populated(Compact::BeforeLatest, false);
     fixture.rewind_database();
-    fixture.verify_twice(Some([restored_report(), ordinary_report()]));
+    fixture.verify_refusal_twice();
 }
 
 #[test]
-fn lagging_sqlite_does_not_resurrect_deletions_from_newer_tail_twice() {
+fn lagging_sqlite_with_deletions_in_newer_tail_refuses_and_preserves_inputs_twice() {
     let fixture = Fixture::populated(Compact::BeforeLatest, true);
     fixture.rewind_database();
-    fixture.verify_twice(Some([restored_report(), ordinary_report()]));
+    fixture.verify_refusal_twice();
 }
 
 #[test]
-fn lagging_sqlite_does_not_resurrect_deletions_from_newer_snapshot_twice() {
+fn lagging_sqlite_with_deletions_in_newer_snapshot_refuses_and_preserves_inputs_twice() {
     let fixture = Fixture::populated(Compact::AfterLatest, true);
     fixture.rewind_database();
-    fixture.verify_twice(Some([restored_report(), ordinary_report()]));
+    fixture.verify_refusal_twice();
 }
 
 #[test]
-fn missing_tail_does_not_resurrect_unlike_removed_entry_or_deleted_playlist_twice() {
-    retained(Compact::BeforeLatest, Fault::MissingTail, true, None);
+fn missing_tail_after_deletions_refuses_and_preserves_latest_sql_twice() {
+    refused(Compact::BeforeLatest, Fault::MissingTail, true);
 }
 
 #[test]
-fn missing_journal_keeps_deletions_and_new_operations_in_sqlite_twice() {
-    retained(Compact::AfterLatest, Fault::MissingDirectory, true, None);
+fn missing_journal_after_deletions_refuses_and_preserves_latest_sql_twice() {
+    refused(Compact::AfterLatest, Fault::MissingDirectory, true);
 }
 
 #[test]
-fn damaged_snapshot_does_not_resurrect_sqlite_deletions_twice() {
-    retained(
-        Compact::AfterLatest,
-        Fault::DamagedSnapshot,
-        true,
-        Some([StartupReport { journal_started_over: true, ..restored_report() }, ordinary_report()]),
-    );
+fn damaged_snapshot_after_deletions_refuses_and_preserves_latest_sql_twice() {
+    refused(Compact::AfterLatest, Fault::DamagedSnapshot, true);
 }

@@ -1,20 +1,22 @@
 # journal-ffi-expectations — разведение 49 прежних FFI-сценариев
 
-> План по `TEMPLATE.md`, подготовленный без изменений кода и тестов.
-> Только этот документ разрешён текущим назначением; новый допуск обязателен.
+> План по `TEMPLATE.md`; действующий узкий этап — новая test-only защита E21–E36.
+> Astra max и координатор разрешили ровно три файла; production не разрешён.
 
 - **Ветка:** `work/journal-ffi-expectations` · **Ворктри:** `/home/puflik/src/Plinth-journal-ffi-expectations`.
 - **Основа:** `f4e66e2921fd8bfba4f0539037efc1ae2cc565ee`, ответвление корпуса FFI от `work/journal-ffi-schema-tests`, не текущий main.
-- **Коммит тестов:** в этом docs-этапе отсутствует; исторические опоры перечислены ниже; отдельный полный SHA новой защиты появится только после нового согласования.
+- **Коммит новой защиты E21–E36:** будет закреплён отдельным docs-коммитом после фактического первого коммита задачи и двух тестовых файлов; историческая опора `63165e63ad96949960f25f372ec85eae3f76423f` сохраняет своё значение.
 - **Откуда:** `journal-ffi-schema-review-20261228.md:33–53` в основном клоне; `journal-input-review-20261227.md:20–49`; матрица `journal-startup-guard.md:734–841`.
 - **Данные пользователя:** да, журнал/восстановление; этот план сам поведения приложения не меняет.
 - **Исследование и ревью:** `gpt-6-astra`, `max`; принятый отчёт разрешает план, не реализацию барьера.
-- **Планировщик, назначенный и фактический:** `gpt-6.1-sol`, `xhigh`; лимиты переданы координатором 62%/10%, действует разрешение Sol; подагенты не запускались.
-- **Исполнитель следующей защиты:** пока не назначен; пригоден Sol xhigh после допуска координатора и Astra max, только test-only файлы ниже.
+- **Планировщик предыдущего docs-only этапа, фактический:** `gpt-6.1-sol`, `xhigh`; лимиты переданы координатором 62%/10%, действует разрешение Sol; подагенты не запускались.
+- **Планировщик новой защиты, назначенный и фактический:** `gpt-6.1-sol`, `xhigh`, 2026-12-28; окна переданы координатором 41%/22%, действует разрешение Sol; подагентов нет.
 - **Исполнитель production:** этим документом не назначается и не допускается.
-- **План до реализации:** ожидает независимого Astra max и координатора; ни код, ни новая защита до этого не разрешены.
+- **План до реализации:** Astra `gpt-6-astra`, `max`, разрешил узкую защиту в `journal-ffi-expectations-review-20261228.md`, раздел «Разрешённый следующий этап Sol»; координатор принял границы. После новой опоры требуется новое Astra max до любого production.
 
 ## Цель
+
+Действующий узкий этап: написать и закрепить отдельным SHA 13 точных A-преемников E23–E29/E31–E36, сохранив три O E21/E22/E30 и остальные 33 сценария, и проверить реальные 16 исходов до/после без production.
 
 Закрепить поимённое соответствие всех 49 старых сценариев: действительный вход и утверждения → точные будущие имена/oracle → сохранённые предметные проверки. Смена доступности при повреждении записана прямо: отказ сохраняет источники, но не доказывает доступное восстановление.
 
@@ -26,7 +28,7 @@
 
 ## Решение
 
-Следующий этап после согласования — только новый коммит защиты, а затем отдельное Astra max до production. Из 49 строк: **35** назначают startup-A, **13** сохраняют прежнюю защиту (включая Storage нового формата), **1** остаётся M110-блокером. 49 не означает разрешение заменить все тесты. По сверке координатора старое распределение **37 startup-замен / 12 сохраняемых** меняется ровно в двух строках: **E45/M101** возвращён в сохраняемые с прежней порчей до open; **E49/M110** исключён из разрешённых замен и остаётся блокером полного recovery-oracle. Поэтому теперь 35 A / 13 сохраняемых / 1 блокер; состав 49 имён тот же. Старое имя используется ровно один раз в колонке «Прежнее имя»; количество будущих самостоятельных сценариев больше 49.
+Согласован и выполнен только новый коммит защиты E21–E36 по узкому допуску; затем требуется отдельное Astra max до production. Остальная матрица остаётся планом будущих отдельных этапов. Из 49 строк: **35** назначают startup-A, **13** сохраняют прежнюю защиту (включая Storage нового формата), **1** остаётся M110-блокером. 49 не означает разрешение заменить все тесты. По сверке координатора старое распределение **37 startup-замен / 12 сохраняемых** меняется ровно в двух строках: **E45/M101** возвращён в сохраняемые с прежней порчей до open; **E49/M110** исключён из разрешённых замен и остаётся блокером полного recovery-oracle. Поэтому теперь 35 A / 13 сохраняемых / 1 блокер; состав 49 имён тот же. Старое имя используется ровно один раз в колонке «Прежнее имя»; количество будущих самостоятельных сценариев больше 49.
 
 ### Точные oracle и общая проверка данных
 
@@ -59,7 +61,7 @@
 
 ## Файлы
 
-**Менять сейчас:** только `docs/work/journal-ffi-expectations.md`. Тесты не создаются и не редактируются, потому что координатор и Astra ещё должны согласовать этот конкретный план. По `README.md:18–20` docs-only проверяется согласованностью/форматом; искусственный падающий тест документации не нужен. Существующий baseline проверен отдельно ниже.
+**Менять сейчас — ровно три файла:** `docs/work/journal-ffi-expectations.md`, `core/ffi/src/journal_loss_fixture.rs`, `core/ffi/src/journal_loss_tests.rs`. Основа узкого этапа — `7622e57754eedb0b40509c58fc2a05acb148fa1e`; только E23–E29/E31–E36 заменяются поимёнными A, E21/E22/E30 и successful helper `retained` сохраняются побайтово. В fixture добавляются только отдельные `InputInventory` и `verify_refusal_twice`; существующие Snapshot, подготовка, поля и `verify_twice` сохраняются. Ставший мёртвым `restored_report` и его импорт разрешено удалить по уточнению координатора. H/P, засевание соседей и остальные 33 E01–E20/E37–E49 сейчас запрещены. Предлагаемый широкий список ниже этим назначением не активирован.
 
 **Предлагаемый точный allowlist следующего test-only этапа, только после нового допуска:**
 
@@ -79,7 +81,7 @@
 
 Новых helper-файлов/подключений не требуется: `journal_loss_fixture` уже root cfg(test), его test-only helpers доступны братским/дочерним тестовым модулям при нужной test-only видимости. Предлагаемые имена: `InputInventory::capture/compare`, `Fixture::verify_refusal_twice`, `prepare_completed_start_over`, `prepare_explicit_rebuild`, `seed_nontrivial_neighbors`; существующие `Snapshot::capture/validate/compare` и `Fixture::verify_twice` сохраняют строгую семантику успешного oracle. Не добавлять fail/success-переключатель, допускающий любой Err.
 
-**Не трогать:** любые production строки, lib.rs и все подключения, Cargo.toml/lock, изготовитель/driver/corpus, нижние sync/library тесты, `AGENTS.md`, `CHANGELOG.md`, `tasks*.md`, `docs/decisions.md`, план и посторонние файлы. Нынешний allowlist вообще не даёт права редактировать тесты; будущий список вступает в силу лишь после отдельного решения координатора/Astra.
+**Не трогать:** любые production строки, lib.rs и все подключения, Cargo.toml/lock, изготовитель/driver/corpus, нижние sync/library тесты, `AGENTS.md`, `CHANGELOG.md`, `tasks*.md`, `docs/decisions.md`, план и посторонние файлы. Нынешний allowlist ограничен указанными тремя файлами; остальной будущий список вступает в силу лишь после отдельного решения координатора/Astra.
 
 ### Неизменные опоры и новая линия защиты
 
@@ -87,17 +89,17 @@
 |---|---|
 | `b91a1a80d6fe37ff834dd1aec26318769dfd0c6c` | `core/ffi/src/journal_input_fixture.rs`, `core/ffi/src/journal_input_tests.rs`; соответствующие cfg(test) подключения lib.rs. Три положительных контроля и девять отказов сохраняются. |
 | `c250c368e8e6be75544724b3e69e335b44756aa4` | `core/ffi/src/startup_preflight_fixture.rs`, `core/ffi/src/startup_preflight_tests.rs`, их подключения. M110 точный CHOICE и обе ориентации всех восьми доменов не меняются. |
-| `9971b103b6d0e15be826ec1bb10e4ed36ccc9487` | `core/library/src/db/startup_probe_tests.rs`, `core/library/src/db/startup_probe_wal_tests.rs`, `core/sync/src/journal/inspect_tests.rs` и их существующие подключения. |
+| `9971b103b6d0e15be826ec1bb10e4ed36ccc9487` | `core/library/src/db/startup_probe_tests.rs`, `core/library/src/db/startup_probe_wal_tests.rs`, `core/sync/src/journal/inspect_tests.rs`, `core/sync/src/journal/inspect_history_tests.rs` и их существующие подключения; пропуск inspect_history в исходном перечне исправлен по замечанию Astra max. |
 | `ea7638f5498d93cf0e8aafa2a1809a0d59fc40ec` | `core/ffi/src/startup_schema_pairs_fixture.rs`, `core/ffi/src/startup_schema_pairs_tests.rs`, `core/ffi/tests/fixtures/startup_schema_pairs/` целиком, `core/library/tests/startup_schema_pair_corpus.rs`, `core/library/examples/make_startup_schema_pairs.rs`, `tools/journal_ffi_fixture_seed.rs`, `tools/make_startup_schema_pairs.sh`, все подключения. |
-| `63165e63ad96949960f25f372ec85eae3f76423f` | Исторические `core/ffi/src/journal_loss_fixture.rs` и `core/ffi/src/journal_loss_tests.rs` неизменны СЕЙЧАС. Их 13 будущих изменений разрешаются только по E23–E29/E31–E36 и отдельному новому полному SHA; E21/E22/E30 сохраняют successful oracle. |
+| `63165e63ad96949960f25f372ec85eae3f76423f` | Исторические `core/ffi/src/journal_loss_fixture.rs` и `core/ffi/src/journal_loss_tests.rs`: прежние 13 исходов явно заменяются только по E23–E29/E31–E36 с новой отдельной полной опорой; E21/E22/E30 сохраняют successful oracle. |
 
-Сравнение этих групп с текущим HEAD дало пустой diff. В текущем этапе вообще нет source-diff, так что все подключения также сохранены; будущая защита должна оставить lib.rs побайтово на f4e66e2. Исторический 63165e6 нельзя объявить удовлетворённым отказом: доступность сознательно меняется в 13 строках, у каждого старого имени есть явный преемник. Новый тестовый SHA нельзя подставить до фактического коммита.
+На исходном `7622e57754eedb0b40509c58fc2a05acb148fa1e` сравнение всех исторических групп давало пустой diff. В узком этапе меняются только две journal_loss-опоры, остальные группы и lib.rs остаются побайтово прежними относительно указанных полных SHA и f4e66e2 соответственно. Исторический 63165e6 нельзя объявить удовлетворённым отказом: доступность сознательно меняется в 13 строках, у каждого старого имени есть явный преемник. Новый тестовый SHA нельзя подставить до фактического коммита.
 
 Нижние `core/sync/tests/r1_4_start_over.rs`, все существующие `core/sync/tests/r9b_*.rs` и `r9b_support/mod.rs`, `core/sync/tests/r9e_start_over.rs`, `r9e_stale_copies.rs`, `r9e_support/mod.rs`, `r9f_aside_folder.rs`, `core/sync/src/journal/store/r9b_tests.rs`, `r9f_tests.rs` остаются прежними: они проверяют явные Store/Journal/start_over/merge, не внешний startup. Library migration/integrity/recovery tests также не разрешены к правкам. Без изменений остаются другие FFI-тесты, в том числе r1_7 и scan_api.
 
 Изготовитель `tools/journal_ffi_fixture_seed.rs:98–101` намеренно открывает отставшую SQL и ожидает restored_from_journal. После барьера этот путь получит A; не ослаблять барьер/driver. Историческую регенерацию выполнять на закреплённых ea7638f/f4e66e2; новый HEAD потребует отдельно согласованной test-only материализации и новой опоры изготовителя.
 
-## Тесты (план, новые тесты не написаны)
+## Тесты (матрица; новая защита сейчас только E21–E36)
 
 ### Индивидуальная матрица E01–E49
 
@@ -220,7 +222,7 @@ E49 остаётся неснятым успешным предметным тр
 
 ## Проверки
 
-### Выполнено сейчас
+### Выполнено в предыдущем docs-only этапе
 
 1. Git HEAD/ветка/worktree и чистота исходников проверены; полные SHA опор получены из Git, все перечисленные группы защиты дают пустой diff. Единственный новый tracked-кандидат — этот документ.
 2. Машинно извлечены 49 имён старой матрицы из `journal-startup-guard.md:742–825`, сверены с функциями Git-основы и E01–E49. Состав тот же 36+13; нет дубликатов, пропусков или расширения старого списка. Отличие от старой матрицы — теперь точные будущие имена, исходы 13 journal_loss, отдельные H/P/private tests, точный allowlist и явный E49-блокер; старые 49 не удалены и не заменены другим перечнем.
@@ -258,7 +260,7 @@ cargo +1.98.1 fmt --all -- --check
 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo +1.98.1 clippy --locked --offline -p plinth-ffi --lib --tests -- -D warnings
 ```
 
-### Требуемый следующий цикл, после согласования
+### Будущий полный цикл вне действующего узкого назначения
 
 1. Координатор и Astra max проверяют этот план, особенно H/P согласованность, M101 и E49. Затем письменно разрешают точный test-only allowlist; если меняется опора, повторить inventory/старые исходы по Git и запуску.
 2. Планировщик создаёт отдельные тестовые файлы/существующие test-only модули из allowlist, не production; согласованным строкам присваивает именно E-имена и сохраняет все остальные assertions/подключения. Самостоятельные сценарии разделены на тесты, документация не содержит inline-тестов. Отдельный коммит тестов с полным SHA, поимённые старые/новые runtime-исходы, проверка условий H/P и сохранности всех неизменных групп; ещё одно Astra max до кода.
@@ -272,13 +274,71 @@ CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo +1.98.1 clippy --lock
 - Все E01–E49 полны и машинно сверены с текущей Git-основой; A/H/P/O не подменяют друг друга.
 - Явно сохранены три journal_loss O, 13 поимённых отказных преемников, все предметные API-проверки, M101/M103, R9б и неизменные опоры.
 - M110/C4 отмечен незакрытым блокером с двумя источниками/подтверждением/отменой/повтором, не выдан за GREEN.
-- Сейчас изменён только документ; перед новой защитой есть отдельное согласование координатора/Astra, перед production — новый полный SHA защиты и Astra max.
+- Узкий этап содержит ровно документ и два test-only файла E21–E36; перед production — новая полная опора защиты и независимое Astra max. Широкая матрица сама допуска не даёт.
 
 ## Остановиться и написать, если
 
 Нужен новый production/recovery API, решение об источнике или ослабление барьера; M101 не проходит с исходной порчей; H/P требует Ok на A либо не согласует SQL/journal/device; подтверждённые like теряются; требуется правка неизменной защиты/driver/подключений. Две неуспешные проверки после одной попытки исправления — стоп и отчёт, без обхода assertions. E49 блокирует завершённую startup-реализацию до отдельного recovery-решения.
 
 ## Отчёт исполнителя
+
+### Узкий этап E21–E36, 2026-12-28 — выполнена новая защита
+
+- Фактически `gpt-6.1-sol`, `xhigh`; назначение и три файла закреплены до изменения тестов. Подагентов нет; production, остальные 33 сценария, зависимости и подключения не менялись. Локальные коммиты без push; новая защита не является готовой реализацией, CI не заявлен.
+- Прочитаны AGENTS/README/AGENT_ROLES/TEMPLATE и CODEX:35–55 основного клона, замечания и допуск Astra max. `graphify-out/graph.json` отсутствует в обоих checkout, поэтому graphify query неприменим; граф не обновлялся.
+- Добавлены отдельные `InputInventory` и `verify_refusal_twice`: исходная опись единожды после fault/rewind и закрытия writer; ровно две попытки Core::open; точный `CoreError::Unavailable` и русский текст из oracle A; ошибочный Ok закрывается до описи. Нарушения обеих попыток собираются до общего assert. Ошибка чтения после попытки тоже собирается и не пропускает вторую. Исключён только корневой обычный lock; все относительные пути, типы, bytes, пустые каталоги, symlink-цели, saved/tmp/aside/sidecar/blocker входят в сравнение. Ссылки не разыменовываются, включая ссылку вместо корня: для пустого relative используется сам root без завершающего разделителя. После fault нет новых Database/Journal open, catch_up/repair или запросов SQL; `closed_database` лишь читает bytes/проверяет закрытые WAL/SHM.
+- `retained`, E21/E22/E30, Snapshot, Fixture-поля, populated/empty/fault/rewind_database/verify_twice и оставшиеся прежние helpers побайтово идентичны исходной опоре. Только 13 имён/исходов заменены согласованными A; параметры Compact/Fault/deletions и rewind прежние. Удалены ставший мёртвым `restored_report` и импорт по уточнению координатора; предупреждения не подавлялись.
+- Замечания вне исполнения: E08 требует реального compaction/poison-repair пути (например, panic_inside_the_lock), точного Storage-контекста и первых четырёх like после отказа/снятия blocker/reopen; E46 требует отдельного runtime Damaged на открытой SQL и остановки при невоспроизводимости; E06/carried=0 — отдельный пустой H, ненулевые восемь доменов — отдельный H до lower-операции; E11 сохраняет обе старые mirror-копии. E49 остаётся неснятым recovery-блокером.
+
+#### Поимённый свежий runtime до/после
+
+Все строки относятся к `core/ffi/src/journal_loss_tests.rs`; это реально выполненные тесты, не вывод из матрицы. До — чистые тестовые исходники `7622e57754eedb0b40509c58fc2a05acb148fa1e` (= исторические `63165e63ad96949960f25f372ec85eae3f76423f`); после — новые тесты на том же неизменном production. Новые 13 A ожидаемо RED: каждая из двух попыток вернула ошибочный Ok, после закрытия Core inventory отличается от единственного исходного снимка; никакой RED не заменён ошибкой компиляции. Три O GREEN и побайтово прежние.
+
+| ID | Прежнее имя | До | Новое имя | После | Фактические обе попытки |
+|---|---|---|---|---|---|
+| E21 | `intact_compacted_journal_keeps_exact_data_twice` | GREEN | `intact_compacted_journal_keeps_exact_data_twice` | GREEN | ordinary / ordinary; exact Snapshot |
+| E22 | `intact_snapshot_and_newer_tail_keep_exact_data_twice` | GREEN | `intact_snapshot_and_newer_tail_keep_exact_data_twice` | GREEN | ordinary / ordinary; exact Snapshot |
+| E23 | `damaged_snapshot_recovers_sqlite_data_and_preserves_input_twice` | GREEN | `damaged_snapshot_refuses_and_preserves_latest_sql_inputs_twice` | RED | Ok / Ok; inventory false / false |
+| E24 | `missing_journal_directory_keeps_intact_sqlite_data_twice` | RED | `missing_journal_directory_refuses_and_preserves_latest_sql_inputs_twice` | RED | Ok / Ok; inventory false / false |
+| E25 | `empty_replacement_journal_keeps_intact_sqlite_data_twice` | RED | `empty_replacement_journal_refuses_and_stays_empty_twice` | RED | Ok / Ok; inventory false / false |
+| E26 | `missing_compacted_snapshot_keeps_intact_sqlite_data_twice` | RED | `missing_compacted_snapshot_refuses_and_preserves_all_inputs_twice` | RED | Ok / Ok; inventory false / false |
+| E27 | `missing_only_tail_keeps_intact_sqlite_data_twice` | RED | `missing_only_tail_refuses_without_creating_a_snapshot_or_tail_twice` | RED | Ok / Ok; inventory false / false |
+| E28 | `missing_snapshot_with_newer_tail_keeps_intact_sqlite_data_twice` | RED | `missing_snapshot_with_newer_tail_refuses_and_preserves_all_inputs_twice` | RED | Ok / Ok; inventory false / false |
+| E29 | `missing_newer_tail_above_old_snapshot_keeps_latest_data_twice` | RED | `missing_newer_tail_above_old_snapshot_refuses_and_preserves_latest_sql_twice` | RED | Ok / Ok; inventory false / false |
+| E30 | `new_empty_installation_stays_empty_without_recovery_twice` | GREEN | `new_empty_installation_stays_empty_without_recovery_twice` | GREEN | ordinary / ordinary; exact Snapshot |
+| E31 | `lagging_sqlite_recovers_new_operations_from_snapshot_and_tail_twice` | GREEN | `lagging_sqlite_with_new_operations_refuses_and_preserves_both_versions_twice` | RED | Ok / Ok; inventory false / false |
+| E32 | `lagging_sqlite_does_not_resurrect_deletions_from_newer_tail_twice` | GREEN | `lagging_sqlite_with_deletions_in_newer_tail_refuses_and_preserves_inputs_twice` | RED | Ok / Ok; inventory false / false |
+| E33 | `lagging_sqlite_does_not_resurrect_deletions_from_newer_snapshot_twice` | GREEN | `lagging_sqlite_with_deletions_in_newer_snapshot_refuses_and_preserves_inputs_twice` | RED | Ok / Ok; inventory false / false |
+| E34 | `missing_tail_does_not_resurrect_unlike_removed_entry_or_deleted_playlist_twice` | RED | `missing_tail_after_deletions_refuses_and_preserves_latest_sql_twice` | RED | Ok / Ok; inventory false / false |
+| E35 | `missing_journal_keeps_deletions_and_new_operations_in_sqlite_twice` | RED | `missing_journal_after_deletions_refuses_and_preserves_latest_sql_twice` | RED | Ok / Ok; inventory false / false |
+| E36 | `damaged_snapshot_does_not_resurrect_sqlite_deletions_twice` | GREEN | `damaged_snapshot_after_deletions_refuses_and_preserves_latest_sql_twice` | RED | Ok / Ok; inventory false / false |
+
+До: **8 GREEN / 8 RED / 0 ignored**, exit 101; после: **3 GREEN / 13 RED / 0 ignored**, exit 101, 232 filtered. Все 26 A-попыток реально выполнены; их нарушения сохранности показаны в stderr после закрытия ошибочного Core, сравнение каждый раз с исходной описью, не с изменённой первой попыткой. Компиляция обеих версий успешна. Первая версия новой защиты уже имела ровно этот исход; после замечания координатора о root.join("") повторён весь адресный набор и обе статические проверки. Это единственная содержательная коррекция до фиксации опоры; ожидаемые RED production-правками не исправлялись. Начальный fmt обнаружил только лишнюю пустую строку после удаления restored_report; локальный rustfmt двух назначенных файлов устранил её до проверок.
+
+#### Команды и прочая проверка
+
+Первый baseline фактически запущен из корня назначенного worktree с `--manifest-path core/Cargo.toml` (Cargo запускает lib-tests из каталога crate); последующие проверки — из `core/` на Rust 1.98.1. `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0` использованы для всех Cargo test/clippy. Полный workspace не запускался по узкому назначению; после будущей реализации полные workspace/CI обязательны.
+
+```bash
+# baseline, cwd=/home/puflik/src/Plinth-journal-ffi-expectations
+CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo +1.98.1 test --manifest-path core/Cargo.toml -p plinth-ffi --lib --locked journal_loss_tests:: -- --nocapture
+# финальные, cwd=/home/puflik/src/Plinth-journal-ffi-expectations/core
+CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo +1.98.1 test -p plinth-ffi --lib --locked journal_loss_tests:: -- --test-threads=1
+cargo +1.98.1 fmt --all -- --check
+CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo +1.98.1 clippy -p plinth-ffi --all-targets --locked -- -D warnings
+# cwd=/home/puflik/src/Plinth-journal-ffi-expectations
+git diff --check
+```
+
+Fmt и строгий scoped clippy: exit 0. Все неизменные группы из таблицы опор проверены `git diff <полный SHA> -- <перечень группы>`: b91a1a80d6fe37ff834dd1aec26318769dfd0c6c, c250c368e8e6be75544724b3e69e335b44756aa4, 9971b103b6d0e15be826ec1bb10e4ed36ccc9487 (включая inspect_history_tests), ea7638f5498d93cf0e8aafa2a1809a0d59fc40ec — diff пуст. `core/ffi/src/lib.rs` побайтово на f4e66e2921fd8bfba4f0539037efc1ae2cc565ee; cfg(test)-подключения startup_probe/startup_probe_wal/inspect/inspect_history побайтово на 9971b103b6d0e15be826ec1bb10e4ed36ccc9487. Остальные 33 сценария/их целые source-файлы побайтово прежние относительно 7622e57754eedb0b40509c58fc2a05acb148fa1e. Diff от этой основы содержит ровно три разрешённых файла. Исторический 63165e6 документирован как сознательно изменённый в 13 именованных исходах, не объявлен чистым diff и не заменён новой опорой.
+
+Дополнительно извлечённый фактический InputInventory проверен отдельным одноразовым Rust-harness в /tmp: обычный root lock исключается, nested lock сохраняется, пустые каталоги и saved/tmp/WAL входят; lock-каталог/ссылка учитываются; broken/loop symlink не разыменовываются; Unix socket тип учитывается; missing/changed/extra дают три точных нарушения; отсутствующий корень возвращает read error; заменившая корень symlink даёт ровно одну ссылочную запись без обхода цели. PASS. Первый sandbox-запуск не разрешил создание Unix socket; тот же harness без правок логики успешно выполнен с require_escalated. Это проверка helper, не дополнительные E-сценарии, crash-тест или product oracle.
+
+Временные локальные доказательства: `/tmp/journal-ffi-expectations-before.log`, `-after.log`, `-results.json`, `-fmt.log`, `-clippy.log`, `-protection.log` с общим префиксом `/tmp/journal-ffi-expectations`; `/tmp/journal-ffi-inventory-check.rs` и `-check.log`. Поимённые результаты и заключения выше сохранены в Git-документе; временные логи не заменяют их.
+
+Непроверено: полные workspace/CI, остальные 33 runtime повторно, H/P, E08/E46, recovery API/Android, реальные process-kill/power-loss, выбор источника/возобновление после обрыва. Требуется независимое Astra max новой опоры до любого production; E49 и M110 продолжают блокировать полный допуск.
+
+### Предыдущий docs-only этап
 
 - Фактически `gpt-6.1-sol`, `xhigh`; только планирование, без подагентов, реализации и новых/изменённых тестов.
 - Записана матрица всех 49 прежних имён с входами, утверждениями, точными test-only преемниками и сохранёнными предметными проверками; проверены Git-основа и пять исторических групп защиты.
@@ -288,4 +348,4 @@ CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo +1.98.1 clippy --lock
 
 ## Ревью
 
-Ожидает независимого `gpt-6-astra`, `max`, и координатора. Этот документ не даёт разрешения изменить защиту, подключить барьер, слить реализацию или выпустить релиз.
+Узкая новая защита выполнена по принятому допуску Astra max; требуется независимое `gpt-6-astra`, `max`, её фактического SHA и 16 результатов. Широкого test-only/production-допуска нет; после ревью барьер, остальные сценарии, recovery и полный цикл требуют отдельного назначения. Релизы/merge main не разрешены.
