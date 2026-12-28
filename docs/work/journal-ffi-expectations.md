@@ -1,7 +1,7 @@
 # journal-ffi-expectations — разведение 49 прежних FFI-сценариев
 
-> План по `TEMPLATE.md`; действующий этап — только самостоятельная пара E44.
-> Разрешены только `core/ffi/src/r1_5_tests.rs` и этот документ; production не назначен.
+> План по `TEMPLATE.md`; действующий этап — только E41/E42.
+> Разрешены только test-модуль `core/ffi/src/session.rs` и этот документ; production не назначен.
 
 - **Ветка:** `work/journal-ffi-expectations` · **Ворктри:** `/home/puflik/src/Plinth-journal-ffi-expectations`.
 - **Основа:** `f4e66e2921fd8bfba4f0539037efc1ae2cc565ee`, ответвление корпуса FFI от `work/journal-ffi-schema-tests`, не текущий main.
@@ -17,12 +17,13 @@
 - **Основа постоянной пары E46:** `da0dc81f48b1815e917e03b54db74283a53c2700`; **текущий коммит защиты E46:** `1a17fe534adcab06e4b2c8bf996ba8fcbd2fb514` — итоговый отформатированный тест и задание; cmp, проектный fmt, E45/E47, detector дважды и scoped Clippy GREEN, A ожидаемо runtime RED после обеих попыток; независимое Astra max до production обязательно. `d507849963d8ff89ee5a9e0243ea699dee6cf69d` сохраняется как историческая опора до форматирования.
 - **Планировщик E46, назначенный и фактический:** `gpt-6.1-sol`, `xhigh`, 2026-12-28; окна координатора 13%/33%, разрешение Sol действует; подагентов нет.
 - **Основа E44:** `5092f5359732221bf03bc599cbfc171d05d61fd3`; **коммит защиты E44:** `a9d09e08184bda13bef04e4adcd647166460fee8` — самостоятельная A/O-пара и задание; защищает весь `core/ffi/src/r1_5_tests.rs`. Старый baseline/O GREEN, A ожидаемо runtime RED после обеих ошибочных Ok, проектный fmt/строгий scoped Clippy GREEN; независимое Astra max до production обязательно.
+- **Планировщик E41/E42, назначенный и фактический:** `gpt-6.1-sol`, `xhigh`, 2026-12-29; окна координатора 86%/45%, действует постоянное разрешение Sol; подагентов нет.
 - **Исполнитель production:** этим документом не назначается и не допускается.
 - **План до реализации:** принятое Astra `gpt-6-astra`, `max`, ревью 16 тестов и допуск E08 — `journal-loss-16-review-20261228.md:56–71` основного клона; координатор назначил ровно этот этап. После новой E08-опоры требуется независимое Astra max до любого production.
 
 ## Цель
 
-Действующий узкий этап: заменить только старый E44 двумя самостоятельными A/O для ложного user_version текущей схемы и исправного reopen с подтверждённым like. Подтвердить прежний GREEN, новый O GREEN и содержательный runtime RED обеих A-попыток на неизменном авторемонте. Закрепить отдельный полный E44 SHA; E46/E08/loss, четыре прежние группы и все 65 исходных строк неизменны.
+Действующий узкий этап: заменить только старые E41/E42 четырьмя самостоятельными A/H по назначению Astra max от 29 декабря. Оба старых baseline и два явных нижних rebuild на независимых копиях GREEN подтверждены до замены; две A дают содержательный runtime RED после двух попыток на неизменном production. Закрепляется отдельный полный SHA только test-модуля session.rs; E44/E46/E08/loss, прежние группы и 49+16 исходных строк неизменны.
 
 Закрепить поимённое соответствие всех 49 старых сценариев: действительный вход и утверждения → точные будущие имена/oracle → сохранённые предметные проверки. Смена доступности при повреждении записана прямо: отказ сохраняет источники, но не доказывает доступное восстановление.
 
@@ -756,6 +757,74 @@ git diff --check 5092f5359732221bf03bc599cbfc171d05d61fd3
 #### Полная новая защитная опора E44
 
 Первый локальный коммит `a9d09e08184bda13bef04e4adcd647166460fee8` содержит ровно `core/ffi/src/r1_5_tests.rs` и это задание. Этот последующий отдельный docs-only коммит закрепляет полный SHA без самоссылки и защищает весь тестовый файл; diff `git diff a9d09e08184bda13bef04e4adcd647166460fee8 -- core/ffi/src/r1_5_tests.rs` пуст. Опоры E46/E08/loss и четырёх прежних групп не заменены. Все 49+16 оригинальных строк по-прежнему побайтово идентичны; после добавления SHA повторены protection и diff --check. Фактически `gpt-6.1-sol`, `xhigh`; push не выполнялся. Независимое Astra max ревью пары и опоры до production остаётся обязательным.
+
+### E41/E42, 2026-12-29 — узкое назначение до тестов
+
+- **Назначенная и фактическая модель:** `gpt-6.1-sol`, `xhigh`; назначение координатора по Astra max `journal-e44-review-20261228.md:25–34`. Окна переданы координатором 86%/45%; постоянное разрешение Sol действует, подагентов нет. День автора — 29 декабря, Екатеринбург.
+- **Основа:** `b3f3b403b6172bb91fac0973b107fd318f8e9d0c`; ветка/worktree прежние. Перед тестами HEAD и чужие изменения проверяются, исходники и обе старые GREEN сохраняются.
+- **Цель/решение:** заменить только старые E41/E42 четырьмя точными самостоятельными A/H из неизменной матрицы. Сначала оба baseline, затем два H с явным `plinth_sync::journal::rebuild` на собственных независимых Scratch/TrackId и новых валидных SQL; до rebuild recovery=None, like=false, mark=None, после like=true и mark=journal.mark(); после закрытия lower writers два обычных Core open с like=true и тремя false. Bytes здорового источника/device/journal сохранить. Противоречие H немедленно возвращается Astra до замены старых тестов.
+- **Инварианты/файлы:** менять только этот документ и существующий `#[cfg(test)] mod tests` в `core/ffi/src/session.rs`. Production-префикс, E37–E40/E43, private writer/renewal, все прочие источники/подключения/dependencies, прежние опоры и 49+16 строк сохраняются побайтово. Новые helpers только внутри test-модуля; защищённый E44 читается как образец без правки.
+- **Тесты:** A41 после подтверждённого like и закрытия Core удаляет ровно db/WAL/SHM (кроме NotFound любая ошибка проваливает setup). A42 без WAL меняет только первые 4096 SQL bytes на DE при прежней длине/суффиксе. После fault никаких lower open/rebuild. Одна полная рекурсивная опись после fault; две Core::open, точный Unavailable/текст, после каждой сравнение с той же описью; исключён только обычный корневой lock. Ошибочный Ok закрыть, ошибки накапливать, общий assert после второй попытки.
+- **Проверки:** Rust 1.98.1, debug=0, собственные core/target и TMPDIR; каждое полное baseline/H/A имя отдельно `cargo +1.98.1 test --locked --offline -p plinth-ffi --lib <имя> -- --exact --test-threads=1 --nocapture`. Потом `session::tests::`, проектный fmt с config из core, scoped fmt/clippy и diff --check; exact argv/env/exit и результаты немедленно в логах/отчёте.
+- **Готово/стоп:** оба baseline/H GREEN; обе A runtime RED после двух попыток, только они RED среди session-соседей. При неожиданном провале одна коррекция, повторный — стоп. При противоречии H/fault/oracle — стоп со старыми тестами. Production/Android/workspace/публикации не разрешены. При успехе два локальных `git commit --only -F` без AI-подписи: тест+задача, затем docs-only с полным новым SHA; push не назначен. До production обязательно новое независимое Astra max H/A и границы защиты.
+- **Контекст:** обязательные AGENTS/README/AGENT_ROLES/TEMPLATE и ограниченный CODEX прочитаны; graphify query уже выполнил координатор, граф отстаёт. Чужие изменения основного клона не принадлежат этапу.
+- **Логи:** `/tmp/plinth-e41-e42-015quiub`; статус: назначение записано до backup/тестов, начинается сохранение исходников и baseline.
+
+
+- E41/E42 runtime `session::tests::a_deleted_database_comes_back_from_the_journal`: exit 0, 0.206s; exact argv/env/output — `/tmp/plinth-e41-e42-015quiub/a_deleted_database_comes_back_from_the_journal.json`/`/tmp/plinth-e41-e42-015quiub/a_deleted_database_comes_back_from_the_journal.log`.
+
+- E41/E42 runtime `session::tests::a_corrupted_database_is_recovered_without_loss`: exit 0, 0.184s; exact argv/env/output — `/tmp/plinth-e41-e42-015quiub/a_corrupted_database_is_recovered_without_loss.json`/`/tmp/plinth-e41-e42-015quiub/a_corrupted_database_is_recovered_without_loss.log`.
+
+- E41/E42 baseline: оба старых теста реально GREEN (exit 0; 1 passed/250 filtered каждый), исходный session.rs сохранён. До замены старых добавлены только два самостоятельных H/helpers; начинается проверка явного rebuild на независимых копиях. Старые E41/E42 пока сохранены.
+
+- E41/E42 runtime `session::tests::explicit_rebuild_on_a_separate_healthy_fixture_keeps_the_confirmed_like`: exit 101, 3.652s; exact argv/env/output — `/tmp/plinth-e41-e42-015quiub/explicit_rebuild_on_a_separate_healthy_fixture_keeps_the_confirmed_like.json`/`/tmp/plinth-e41-e42-015quiub/explicit_rebuild_on_a_separate_healthy_fixture_keeps_the_confirmed_like.log`.
+
+- Единственная коррекция E41/E42: первый H скомпилирован, setup упал NotFound при копировании device: Scratch задаёт путь, но не создаёт каталог. Исходный лог/argv сохранены в `h-first-setup-failure.log/json`. Добавлен только `fs::create_dir` самостоятельной копии до fs::copy; fault/rebuild/oracle неизменны, старые тесты ещё не заменены. Это не runtime RED; повторный неожиданный провал означает стоп.
+
+- E41/E42 runtime `session::tests::explicit_rebuild_on_a_separate_healthy_fixture_keeps_the_confirmed_like`: exit 0, 1.623s; exact argv/env/output — `/tmp/plinth-e41-e42-015quiub/explicit_rebuild_on_a_separate_healthy_fixture_keeps_the_confirmed_like.json`/`/tmp/plinth-e41-e42-015quiub/explicit_rebuild_on_a_separate_healthy_fixture_keeps_the_confirmed_like.log`.
+
+- E41/E42 runtime `session::tests::explicit_rebuild_on_a_separate_clean_database_keeps_the_confirmed_like`: exit 0, 0.184s; exact argv/env/output — `/tmp/plinth-e41-e42-015quiub/explicit_rebuild_on_a_separate_clean_database_keeps_the_confirmed_like.json`/`/tmp/plinth-e41-e42-015quiub/explicit_rebuild_on_a_separate_clean_database_keeps_the_confirmed_like.log`.
+
+- Оба H до замены старых GREEN: recovery=None/like=false/mark=None доказаны до явного rebuild; после like=true и mark=journal.mark(); lower handles закрыты, оба обычных open дают like=true и три false. Исходная здоровая опись и скопированные device/journal побайтово сохранены. Полный промежуточный исходник со старыми тестами — `h-green-with-old-tests-session.rs`; только теперь старые E41/E42 заменены двумя A.
+
+- E41/E42 runtime `session::tests::deleted_sql_with_remaining_device_and_journal_refuses_twice`: exit 101, 3.286s; exact argv/env/output — `/tmp/plinth-e41-e42-015quiub/deleted_sql_with_remaining_device_and_journal_refuses_twice.json`/`/tmp/plinth-e41-e42-015quiub/deleted_sql_with_remaining_device_and_journal_refuses_twice.log`.
+
+- E41/E42 runtime `session::tests::corrupted_sql_header_refuses_without_quarantine_or_rebuild_twice`: exit 101, 0.248s; exact argv/env/output — `/tmp/plinth-e41-e42-015quiub/corrupted_sql_header_refuses_without_quarantine_or_rebuild_twice.json`/`/tmp/plinth-e41-e42-015quiub/corrupted_sql_header_refuses_without_quarantine_or_rebuild_twice.log`.
+
+- A41/A42 — runtime RED (exit 101), setup и компиляция успешны, у каждой две реально выполненные попытки `Ok(Core), closed, inventory_exact=false`; итоговый assert после второй. A41 создала `library.db` 249856 bytes. A42 заменила 249856 SQL bytes и создала `library.db.corrupt-1798484748418` 249856 bytes. Device 36, snapshot 26, tail 150 bytes не изменились; отличия в логах сопоставлены с единственным исходным post-fault inventory. Никаких lower open/rebuild после fault нет.
+
+- E41/E42 проверка `session-neighbors`: exit 101, 1.919s; exact argv/env/output — `/tmp/plinth-e41-e42-015quiub/session-neighbors.json`/`/tmp/plinth-e41-e42-015quiub/session-neighbors.log`.
+
+- E41/E42 проверка `fmt`: exit 0, 0.185s; exact argv/env/output — `/tmp/plinth-e41-e42-015quiub/fmt.json`/`/tmp/plinth-e41-e42-015quiub/fmt.log`.
+
+- E41/E42 проверка `clippy`: exit 0, 2.027s; exact argv/env/output — `/tmp/plinth-e41-e42-015quiub/clippy.json`/`/tmp/plinth-e41-e42-015quiub/clippy.log`.
+
+- E41/E42 проверка `protection`: exit 0, 0.283s; exact argv/env/output — `/tmp/plinth-e41-e42-015quiub/protection.json`/`/tmp/plinth-e41-e42-015quiub/protection.log`.
+
+
+#### Команды и итог проверки E41/E42
+
+Фактически `gpt-6.1-sol`, `xhigh`. Все Cargo-запуски из `/home/puflik/src/Plinth-journal-ffi-expectations/core`; одинаковое окружение: `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_TARGET_DIR=/home/puflik/src/Plinth-journal-ffi-expectations/core/target TMPDIR=/tmp/plinth-e41-e42-015quiub/tmp`. Все зависимости offline/locked. Полные argv/env/exit и wall time каждого запуска сохранены в одноимённых `.json`, полный stdout/stderr — `.log` каталога `/tmp/plinth-e41-e42-015quiub`; `run.py`/`checks.py` воспроизводят команды. Применён `rust-testing`; production-фаза TDD запрещена назначением. Единственная коррекция setup явно сохранена, ошибки runtime RED ей не подменены.
+
+```text
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib session::tests::<полное имя> -- --exact --test-threads=1 --nocapture
+rustfmt +1.98.1 --config-path ./rustfmt.toml ffi/src/session.rs
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib session::tests:: -- --test-threads=1 --nocapture
+cargo +1.98.1 fmt -p plinth-ffi -- --check
+cargo +1.98.1 clippy --locked --offline -p plinth-ffi --all-targets -- -D warnings
+python3 /tmp/plinth-e41-e42-015quiub/protection.py
+git diff --check b3f3b403b6172bb91fac0973b107fd318f8e9d0c
+```
+
+Два старых baseline — каждый 1 passed/0 failed/250 filtered, exit 0. Оба самостоятельных H после явного rebuild — каждый 1 passed/0 failed/252 filtered, exit 0; исходный like=true подтверждён API, новая валидная SQL до rebuild имеет recovery=None/like=false/mark=None, после like=true и точный mark журнала, после закрытия lower handles два обычных открытия с `(false,false,false)`. Исходная здоровая установка и скопированные device/journal сохранены байтами. Никаких артефактов A или автоматического catch_up вместо доказанного rebuild нет.
+
+Две адресные A — каждая 0 passed/1 failed/252 filtered, exit 101; обе попытки ошибочно Ok, Core закрывается перед каждой описью. Fault A41 удаляет только SQL/WAL/SHM, A42 меняет строго `[0,4096)` на DE при прежних 249856 bytes и всём суффиксе. Для каждой A одна post-fault полная рекурсивная опись; после каждой попытки та же ожидаемая опись сравнивает пути/типы/bytes/пустые каталоги/symlink-цели, без следования ссылкам; исключён только обычный корневой lock. Ошибки outcome и capture накапливаются, финальный assert после второй попытки. Полный session-прогон — 7 passed/2 failed/244 filtered/0 ignored, exit 101; обе H и прежние E37–E40/E43 GREEN, упали только две новые A.
+
+Scoped fmt/Clippy — exit 0. `protection.log` подтверждает все прежние полные опоры: b91a1a80d6fe37ff834dd1aec26318769dfd0c6c (2 файла), c250c368e8e6be75544724b3e69e335b44756aa4 (2), 9971b103b6d0e15be826ec1bb10e4ed36ccc9487 (4, inspect_history включён), ea7638f5498d93cf0e8aafa2a1809a0d59fc40ec (54), f24c6718b608d4cecf4620048c09bb21d44f463a (2), 7437714138ed6e57c2e07865bc9e42975494060c (E08), 1a17fe534adcab06e4b2c8bf996ba8fcbd2fb514 (E46), a9d09e08184bda13bef04e4adcd647166460fee8 (весь E44), f4e66e2921fd8bfba4f0539037efc1ae2cc565ee (lib.rs). Историческая 63165e6 не подменена. Production-префикс session.rs и исходные E37–E40/E43 побайтово прежние. Других private writer/renewal-тестов в исходном модуле нет; новые этим этапом не добавлялись.
+
+49 индивидуальных строк матрицы имеют прежний SHA256 `b132b7397a831f93519de987740c8154085ea0a06d623c9c2b9156618d54eef1`; 16 строк прежнего loss-отчёта — `6648225d1ef7720ef786bfb507ce62ab92aa206bb6296d9c4a1a44bdb49b8960`. Обе группы сохранены побайтово и отдельно. Весь diff от b3f3b40 содержит ровно два разрешённых файла; все другие источники и подключения прежние. Статический helper описи локален, защищённый E44 не менялся.
+
+Не проверялись workspace/Android/CI, runtime других групп, реальные process-kill/power-loss, выбор источника или recovery user-flow; E49/M110 остаются открытыми. Production не реализован. Первый локальный коммит содержит тест-модуль и этот отчёт; следующий docs-only закрепляет полный SHA только тестового модуля, не production-префикса. Новое независимое Astra max ревью H/A и границы защиты обязательно до реализации. Push/merge/rebase/main/release не выполняются.
 
 ## Ревью
 

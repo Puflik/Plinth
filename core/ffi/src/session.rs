@@ -399,37 +399,52 @@ mod tests {
     }
 
     #[test]
-    fn a_deleted_database_comes_back_from_the_journal() {
+    fn deleted_sql_with_remaining_device_and_journal_refuses_twice() {
         let dir = Scratch::new();
         let track = TrackId::new();
-        Core::open(dir.path()).unwrap().like(track).unwrap();
+        prepare_confirmed_like(&dir, track);
+        let device = fs::read(dir.0.join(DEVICE)).unwrap();
+        let journal = InputInventory::capture(&dir.0.join("journal")).unwrap();
         for suffix in ["", "-wal", "-shm"] {
-            let _ = fs::remove_file(dir.0.join(format!("{DATABASE}{suffix}")));
+            let path = dir.0.join(format!("{DATABASE}{suffix}"));
+            match fs::remove_file(&path) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => panic!("cannot prepare deletion of {}: {error}", path.display()),
+            }
+            assert!(!path.try_exists().unwrap(), "deleted input still exists: {}", path.display());
         }
-
-        let core = Core::open(dir.path()).unwrap();
-
-        assert!(core.startup_report().unwrap().restored_from_journal);
-        assert!(core.user_data(track).unwrap().liked);
+        assert_eq!(fs::read(dir.0.join(DEVICE)).unwrap(), device);
+        assert!(InputInventory::capture(&dir.0.join("journal")).unwrap() == journal);
+        println!("fault=delete_sql_wal_shm all_absent=true device_and_journal_unchanged=true");
+        assert_refuses_twice_without_changing_inputs(&dir);
     }
 
-    /// Испорченная база уходит в карантин, лайки возвращает журнал.
     #[test]
-    fn a_corrupted_database_is_recovered_without_loss() {
+    fn corrupted_sql_header_refuses_without_quarantine_or_rebuild_twice() {
         let dir = Scratch::new();
         let track = TrackId::new();
-        Core::open(dir.path()).unwrap().like(track).unwrap();
-        let mut file = fs::OpenOptions::new().write(true).open(dir.0.join(DATABASE)).unwrap();
+        prepare_confirmed_like(&dir, track);
+        let device = fs::read(dir.0.join(DEVICE)).unwrap();
+        let journal = InputInventory::capture(&dir.0.join("journal")).unwrap();
+        let database = dir.0.join(DATABASE);
+        let before = fs::read(&database).unwrap();
+        assert!(before.len() >= 4096);
+        let mut file = fs::OpenOptions::new().write(true).open(&database).unwrap();
         file.seek(SeekFrom::Start(0)).unwrap();
         file.write_all(&[0xde; 4096]).unwrap();
         drop(file);
-
-        let core = Core::open(dir.path()).unwrap();
-
-        let report = core.startup_report().unwrap();
-        assert!(report.database_recovered);
-        assert!(report.restored_from_journal);
-        assert!(core.user_data(track).unwrap().liked);
+        let after = fs::read(&database).unwrap();
+        assert_eq!(after.len(), before.len());
+        assert_eq!(&after[..4096], &[0xde; 4096]);
+        assert_eq!(&after[4096..], &before[4096..]);
+        assert_eq!(fs::read(dir.0.join(DEVICE)).unwrap(), device);
+        assert!(InputInventory::capture(&dir.0.join("journal")).unwrap() == journal);
+        println!(
+            "fault=[0,4096)=DE sql_bytes={} unchanged_suffix=true device_and_journal_unchanged=true",
+            before.len()
+        );
+        assert_refuses_twice_without_changing_inputs(&dir);
     }
 
     /// Паника посреди вызова не оставляет ядро сломанным: следующий вызов
@@ -447,5 +462,214 @@ mod tests {
         assert!(matches!(result, Err(CoreError::Internal { .. })));
         assert!(core.user_data(before).unwrap().liked);
         assert!(core.user_data(after).unwrap().liked);
+    }
+    #[test]
+    fn explicit_rebuild_on_a_separate_healthy_fixture_keeps_the_confirmed_like() {
+        let source = Scratch::new();
+        let rebuilt = Scratch::new();
+        let track = TrackId::new();
+        assert_explicit_rebuild_keeps_like(&source, &rebuilt, track);
+    }
+
+    #[test]
+    fn explicit_rebuild_on_a_separate_clean_database_keeps_the_confirmed_like() {
+        let source = Scratch::new();
+        let rebuilt = Scratch::new();
+        let track = TrackId::new();
+        assert_explicit_rebuild_keeps_like(&source, &rebuilt, track);
+    }
+
+    fn prepare_confirmed_like(dir: &Scratch, track: TrackId) {
+        let core = Core::open(dir.path()).unwrap();
+        core.like(track).unwrap();
+        assert!(core.user_data(track).unwrap().liked);
+        println!("confirmed_like=true track={track}");
+        drop(core);
+        assert!(!dir.0.join(format!("{DATABASE}-wal")).exists(), "closed fixture must have no WAL");
+    }
+
+    fn assert_explicit_rebuild_keeps_like(source: &Scratch, rebuilt: &Scratch, track: TrackId) {
+        use plinth_library::db::{Database, IntegrityCheck};
+        use plinth_sync::journal::{Journal, rebuild};
+        use plinth_types::DeviceId;
+
+        prepare_confirmed_like(source, track);
+        let original = InputInventory::capture(&source.0).unwrap();
+        original.print("healthy source, before copying");
+        fs::create_dir(&rebuilt.0).unwrap();
+        fs::copy(source.0.join(DEVICE), rebuilt.0.join(DEVICE)).unwrap();
+        copy_test_tree(&source.0.join("journal"), &rebuilt.0.join("journal"));
+        let copied = InputInventory::capture(&rebuilt.0).unwrap();
+        assert!(!rebuilt.0.join(DATABASE).exists());
+        let device: DeviceId = fs::read_to_string(rebuilt.0.join(DEVICE)).unwrap().trim().parse().unwrap();
+        let opened = Database::open(&rebuilt.0.join(DATABASE), IntegrityCheck::Skip).unwrap();
+        assert!(opened.recovery.is_none(), "a newly created valid database must not be recovered");
+        let db = opened.db;
+        assert!(!db.user_data(track).unwrap().liked);
+        assert_eq!(db.journal_mark().unwrap(), None);
+        println!("before_explicit_rebuild recovery=None liked=false mark=None");
+        let journal = Journal::open(&rebuilt.0.join("journal"), device).unwrap();
+        let mark = journal.mark();
+        rebuild(&journal, &db).unwrap();
+        assert!(db.user_data(track).unwrap().liked);
+        assert_eq!(db.journal_mark().unwrap(), Some(mark));
+        println!("after_explicit_rebuild liked=true mark={mark:?}");
+        drop(journal);
+        drop(db);
+        let after = InputInventory::capture(&rebuilt.0).unwrap();
+        for (path, entry) in &copied.0 {
+            if !path.as_os_str().is_empty() {
+                assert!(after.0.get(path) == Some(entry), "copied device/journal changed: {}", path.display());
+            }
+        }
+        for attempt in 1..=2 {
+            let core = Core::open(rebuilt.path()).unwrap();
+            let report = core.startup_report().unwrap();
+            let flags = (report.database_recovered, report.restored_from_journal, report.journal_started_over);
+            let liked = core.user_data(track).unwrap().liked;
+            println!("ordinary_open #{attempt}: liked={liked} startup_flags={flags:?}");
+            assert!(liked);
+            assert_eq!(flags, (false, false, false));
+            drop(core);
+        }
+        assert!(InputInventory::capture(&source.0).unwrap() == original, "healthy source bytes changed");
+        let reopened = InputInventory::capture(&rebuilt.0).unwrap();
+        for (path, entry) in &copied.0 {
+            if !path.as_os_str().is_empty() {
+                assert!(reopened.0.get(path) == Some(entry), "copied device/journal changed: {}", path.display());
+            }
+        }
+    }
+
+    fn copy_test_tree(source: &std::path::Path, target: &std::path::Path) {
+        fs::create_dir(target).unwrap();
+        for child in fs::read_dir(source).unwrap() {
+            let child = child.unwrap();
+            let kind = child.file_type().unwrap();
+            let destination = target.join(child.file_name());
+            if kind.is_dir() {
+                copy_test_tree(&child.path(), &destination);
+            } else {
+                assert!(kind.is_file(), "healthy fixture contains an unexpected non-file");
+                fs::copy(child.path(), destination).unwrap();
+            }
+        }
+    }
+
+    fn assert_refuses_twice_without_changing_inputs(dir: &Scratch) {
+        let expected = InputInventory::capture(&dir.0).expect("initial input inventory must be readable");
+        expected.print("after fault, before first open");
+        const MESSAGE: &str = "Невозможно определить актуальные данные библиотеки. Доступные исходные файлы сохранены.";
+        let mut failures = Vec::new();
+        for index in 1..=2 {
+            let prefix = format!("open #{index}");
+            let outcome = match Core::open(dir.path()) {
+                Err(CoreError::Unavailable { message }) => {
+                    if message != MESSAGE {
+                        failures.push(format!("{prefix}: expected refusal message {MESSAGE:?}, actual {message:?}"));
+                    }
+                    format!("Unavailable({message:?})")
+                }
+                Err(error) => {
+                    failures.push(format!("{prefix}: expected Unavailable, actual {error:?}"));
+                    format!("{error:?}")
+                }
+                Ok(core) => {
+                    drop(core);
+                    failures.push(format!("{prefix}: expected Unavailable, actual Ok(Core)"));
+                    "Ok(Core), closed".to_owned()
+                }
+            };
+            match InputInventory::capture(&dir.0) {
+                Ok(actual) => {
+                    eprintln!("{prefix}: {outcome}, inventory_exact={}", actual == expected);
+                    actual.print(&format!("after {prefix}"));
+                    actual.compare(&expected, &prefix, &mut failures);
+                }
+                Err(error) => {
+                    eprintln!("{prefix}: {outcome}, input inventory unreadable: {error}");
+                    failures.push(format!("{prefix}: input inventory unreadable: {error}"));
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[derive(PartialEq, Eq)]
+    struct InputInventory(std::collections::BTreeMap<std::path::PathBuf, InputEntry>);
+
+    #[derive(PartialEq, Eq)]
+    enum InputEntry {
+        Directory,
+        File(Vec<u8>),
+        Symlink(std::path::PathBuf),
+        Other(fs::FileType),
+    }
+
+    impl InputInventory {
+        fn capture(root: &std::path::Path) -> std::io::Result<Self> {
+            let mut inventory = Self(std::collections::BTreeMap::new());
+            inventory.visit(root, std::path::Path::new(""))?;
+            Ok(inventory)
+        }
+
+        fn visit(&mut self, root: &std::path::Path, relative: &std::path::Path) -> std::io::Result<()> {
+            let path = if relative.as_os_str().is_empty() { root.to_path_buf() } else { root.join(relative) };
+            let kind = fs::symlink_metadata(&path)?.file_type();
+            // Исключается лишь обычный lock непосредственно в корне.
+            if relative == std::path::Path::new("lock") && kind.is_file() {
+                return Ok(());
+            }
+            let entry = if kind.is_symlink() {
+                InputEntry::Symlink(fs::read_link(&path)?)
+            } else if kind.is_dir() {
+                InputEntry::Directory
+            } else if kind.is_file() {
+                InputEntry::File(fs::read(&path)?)
+            } else {
+                InputEntry::Other(kind)
+            };
+            self.0.insert(relative.to_path_buf(), entry);
+            if kind.is_dir() {
+                for child in fs::read_dir(&path)? {
+                    self.visit(root, &relative.join(child?.file_name()))?;
+                }
+            }
+            Ok(())
+        }
+
+        fn print(&self, label: &str) {
+            println!("inventory {label}:");
+            for (path, entry) in &self.0 {
+                let description = match entry {
+                    InputEntry::Directory => "directory".to_owned(),
+                    InputEntry::File(bytes) if path == std::path::Path::new(DATABASE) && bytes.len() >= 64 => {
+                        let version = u32::from_be_bytes(bytes[60..64].try_into().unwrap());
+                        format!("file bytes={} user_version={version}", bytes.len())
+                    }
+                    InputEntry::File(bytes) => format!("file bytes={}", bytes.len()),
+                    InputEntry::Symlink(target) => format!("symlink target={}", target.display()),
+                    InputEntry::Other(kind) => format!("other type={kind:?}"),
+                };
+                println!("  {}: {description}", path.display());
+            }
+        }
+
+        fn compare(&self, expected: &Self, prefix: &str, failures: &mut Vec<String>) {
+            for (path, entry) in &expected.0 {
+                match self.0.get(path) {
+                    None => failures.push(format!("{prefix}: missing input {}", path.display())),
+                    Some(actual) if actual != entry => {
+                        failures.push(format!("{prefix}: input type, bytes or link changed: {}", path.display()));
+                    }
+                    Some(_) => {}
+                }
+            }
+            for path in self.0.keys() {
+                if !expected.0.contains_key(path) {
+                    failures.push(format!("{prefix}: unexpected input {}", path.display()));
+                }
+            }
+        }
     }
 }
