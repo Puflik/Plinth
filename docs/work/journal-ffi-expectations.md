@@ -953,14 +953,12 @@ Scoped fmt/Clippy exit 0. Форматирование выполнялось ч
 
 Принятые test-only этапы и файлы Astra max ревью в основном клоне/main:
 
-| Этап | Результат и файл независимого ревью |
-| --- | --- |
-| E08 | Принят; [journal-e08-review-20261228.md](journal-e08-review-20261228.md). |
-| E21–E36 | Принят; [journal-loss-16-review-20261228.md](journal-loss-16-review-20261228.md). |
-| E44 | Принят; [journal-e44-review-20261228.md](journal-e44-review-20261228.md). |
-| E46 | Принят; [journal-e46-pair-review-20261228.md](journal-e46-pair-review-20261228.md). |
-| E41/E42 | Принят; [journal-e41-e42-review-20261229.md](journal-e41-e42-review-20261229.md). |
-| E48 | Ожидается независимое Astra max опоры `51232b2aba623c8764317d7ffc46aacfb4c11e38`, A/H и границы test-модуля online_api.rs; отчёт подготовки — `7770980b09c5386d5825ba2b8b7f6d969b03ee73`. |
+- **E08:** Принят; [journal-e08-review-20261228.md](https://github.com/Puflik/Plinth/blob/394ea5059028836748bfa9431479b9ad5c9500b7/docs/work/journal-e08-review-20261228.md).
+- **E21–E36:** Принят; [journal-loss-16-review-20261228.md](https://github.com/Puflik/Plinth/blob/394ea5059028836748bfa9431479b9ad5c9500b7/docs/work/journal-loss-16-review-20261228.md).
+- **E44:** Принят; [journal-e44-review-20261228.md](https://github.com/Puflik/Plinth/blob/394ea5059028836748bfa9431479b9ad5c9500b7/docs/work/journal-e44-review-20261228.md).
+- **E46:** Принят; [journal-e46-pair-review-20261228.md](https://github.com/Puflik/Plinth/blob/394ea5059028836748bfa9431479b9ad5c9500b7/docs/work/journal-e46-pair-review-20261228.md).
+- **E41/E42:** Принят; [journal-e41-e42-review-20261229.md](https://github.com/Puflik/Plinth/blob/394ea5059028836748bfa9431479b9ad5c9500b7/docs/work/journal-e41-e42-review-20261229.md).
+- **E48:** Ожидается независимое Astra max опоры `51232b2aba623c8764317d7ffc46aacfb4c11e38`, A/H и границы test-модуля online_api.rs; отчёт подготовки — `7770980b09c5386d5825ba2b8b7f6d969b03ee73`.
 
 Принятие перечисленных тестов не разрешает production, не подтверждает готовность логики и не закрывает E49/M110. E49 не менять. Прежние защитные опоры остаются действующими, их результаты ниже и в отчёте не переписываются.
 
