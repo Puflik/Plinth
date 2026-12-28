@@ -6,7 +6,7 @@
 - **Ветка:** `work/journal-ffi-expectations` · **Ворктри:** `/home/puflik/src/Plinth-journal-ffi-expectations`.
 - **Основа:** `f4e66e2921fd8bfba4f0539037efc1ae2cc565ee`, ответвление корпуса FFI от `work/journal-ffi-schema-tests`, не текущий main.
 - **Коммит новой защиты E21–E36:** `f24c6718b608d4cecf4620048c09bb21d44f463a` — задача и оба отдельных test-only файла; полный SHA закреплён последующим отдельным docs-коммитом. Историческая опора `63165e63ad96949960f25f372ec85eae3f76423f` сохраняет своё значение.
-- **Основа E08:** `15f02cbdacca3f3ec2abaddcd3b1127e993fd522`; **новый коммит защиты E08:** будет закреплён полным SHA отдельным docs-коммитом после runtime/static проверок; защищает только `core/ffi/src/r9b_tests.rs`.
+- **Основа E08:** `15f02cbdacca3f3ec2abaddcd3b1127e993fd522`; **новый коммит защиты E08:** `7437714138ed6e57c2e07865bc9e42975494060c`; полный SHA закреплён этим последующим отдельным docs-коммитом; защищает только `core/ffi/src/r9b_tests.rs`.
 - **Откуда:** `journal-ffi-schema-review-20261228.md:33–53` в основном клоне; `journal-input-review-20261227.md:20–49`; матрица `journal-startup-guard.md:734–841`.
 - **Данные пользователя:** да, журнал/восстановление; этот план сам поведения приложения не меняет.
 - **Исследование и ревью:** `gpt-6-astra`, `max`; принятый отчёт разрешает план, не реализацию барьера.
@@ -103,6 +103,7 @@ A сохраняет все четыре предварительно прочи
 | `ea7638f5498d93cf0e8aafa2a1809a0d59fc40ec` | `core/ffi/src/startup_schema_pairs_fixture.rs`, `core/ffi/src/startup_schema_pairs_tests.rs`, `core/ffi/tests/fixtures/startup_schema_pairs/` целиком, `core/library/tests/startup_schema_pair_corpus.rs`, `core/library/examples/make_startup_schema_pairs.rs`, `tools/journal_ffi_fixture_seed.rs`, `tools/make_startup_schema_pairs.sh`, все подключения. |
 | `63165e63ad96949960f25f372ec85eae3f76423f` | Исторические `core/ffi/src/journal_loss_fixture.rs` и `core/ffi/src/journal_loss_tests.rs`: прежние 13 исходов явно заменяются только по E23–E29/E31–E36 с новой отдельной полной опорой; E21/E22/E30 сохраняют successful oracle. |
 | `f24c6718b608d4cecf4620048c09bb21d44f463a` | Новая отдельная защита только `core/ffi/src/journal_loss_fixture.rs` и `core/ffi/src/journal_loss_tests.rs`: 13 поимённых A и три прежних O; исторический `63165e63ad96949960f25f372ec85eae3f76423f` не подменяется. После этого SHA оба файла защищены от изменений исполнителем. |
+| `7437714138ed6e57c2e07865bc9e42975494060c` | Отдельная новая защита E08 только `core/ffi/src/r9b_tests.rs`: неизменный E07, строгий A с двумя попытками и самостоятельный здоровый snapshot-write контроль. Не заменяет f24c6718 или четыре прежние группы; этот файл защищён целиком. |
 
 На исходном `7622e57754eedb0b40509c58fc2a05acb148fa1e` сравнение всех исторических групп давало пустой diff. В узком этапе меняются только две journal_loss-опоры, остальные группы и lib.rs остаются побайтово прежними относительно указанных полных SHA и f4e66e2 соответственно. Исторический 63165e6 нельзя объявить удовлетворённым отказом: доступность сознательно меняется в 13 строках, у каждого старого имени есть явный преемник. Новый тестовый SHA нельзя подставить до фактического коммита.
 
@@ -295,6 +296,7 @@ CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo +1.98.1 clippy --lock
 
 ### Изолированный E08, 2026-12-28 — работа планировщика
 
+- Отдельный коммит E08-защиты и задания: `7437714138ed6e57c2e07865bc9e42975494060c`, родитель `15f02cbdacca3f3ec2abaddcd3b1127e993fd522`, ровно два разрешённых файла. Этот последующий docs-коммит записывает полный SHA; diff r9b-файла от E08-опоры пуст, оба loss-файла остаются на f24c6718. Независимое Astra max новой опоры ещё требуется; публикация проверяется по Git, production не разрешён.
 - Фактически `gpt-6.1-sol`, `xhigh`; назначенные модель/effort совпадают, подагентов нет. Worktree/ветка проверены, чистая исходная точка `15f02cbdacca3f3ec2abaddcd3b1127e993fd522`; чужие изменения не затрагиваются. Окна координатора 10%/17%, разрешение Sol действует.
 - Прочитаны AGENTS/README/AGENT_ROLES/TEMPLATE, CODEX:35–45 и весь допуск Astra max `journal-loss-16-review-20261228.md:56–71` основного клона. До исходников вызван основной graphify query; граф отстаёт, не обновлялся; решение сверено с Git/текущим кодом. Применены git-workflow/rust-testing/tdd-workflow, без production.
 - До изменений свежий runtime двух прежних R9б на Rust 1.98.1: `reads_keep_working_after_a_panic_when_the_journal_cannot_be_saved` GREEN; `the_core_opens_with_a_damaged_tail_when_nothing_can_be_written` GREEN. Итог **2 passed / 0 failed / 0 ignored / 246 filtered**, exit 0. Лог `/tmp/e08-before.log`; это baseline исходных тестов до внесения защиты E08.
