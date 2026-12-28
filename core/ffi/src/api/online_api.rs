@@ -772,22 +772,30 @@ mod tests {
         core.liked_tracks().unwrap().into_iter().map(|row| row.title).collect()
     }
 
-    /// Испорченная база пересобирается из журнала при открытии, и сетевой
-    /// трек в «Любимом» виден сразу: скана, который бы его перепривязал, у
-    /// человека без разрешения на музыку нет вовсе.
+    /// Повреждённая SQL требует явного восстановления; обычное открытие
+    /// дважды отказывает, сохраняя все доступные исходные файлы.
     #[test]
-    fn a_liked_online_track_is_back_right_after_a_damaged_database() {
+    fn damaged_sql_with_a_liked_online_track_refuses_twice() {
         let dir = Scratch::new();
-        liked_online_track(&dir);
+        let track = prepare_confirmed_online_like(&dir);
+        let before = fs::read(dir.0.join(DATABASE)).unwrap();
+        assert!(before.len() > 4096);
+        assert_ne!(&before[..4096], &[0xde; 4096]);
+        let online_inputs = InputInventory::capture(&dir.0).unwrap().online_inputs();
         let mut file = fs::OpenOptions::new().write(true).open(dir.0.join(DATABASE)).unwrap();
         file.seek(SeekFrom::Start(0)).unwrap();
         file.write_all(&[0xde; 4096]).unwrap();
         drop(file);
-
-        let core = Core::open(dir.path()).unwrap();
-
-        assert!(core.startup_report().unwrap().database_recovered);
-        assert_eq!(liked(&core), ["In My Dreams"]);
+        let damaged = fs::read(dir.0.join(DATABASE)).unwrap();
+        assert_eq!(damaged.len(), before.len());
+        assert_eq!(&damaged[..4096], &[0xde; 4096]);
+        assert_eq!(&damaged[4096..], &before[4096..]);
+        assert!(!dir.0.join(format!("{DATABASE}-wal")).exists());
+        println!(
+            "damaged_online_sql track={track} bytes={} [0,4096)=DE suffix_and_device_and_journal_unchanged=true",
+            damaged.len()
+        );
+        assert_refuses_online_twice_without_changing_inputs(&dir, &online_inputs);
     }
 
     /// Auto Backup возвращает только журнал (C4): новая установка открывает
@@ -860,5 +868,246 @@ mod tests {
         assert!(requests[0].headers.iter().any(|h| h.name == "User-Agent" && h.value.starts_with("Plinth/")));
         assert!(requests[0].url.contains("rows=3"), "{}", requests[0].url);
         assert_eq!(sections[0].problem, Some(OnlineProblem::Broken));
+    }
+
+    #[test]
+    fn explicitly_rebuilt_online_fixture_lists_the_liked_track_without_scanning() {
+        use plinth_library::db::{Database, IntegrityCheck};
+        use plinth_sync::journal::{Journal, rebuild, relink};
+        use plinth_types::DeviceId;
+
+        use crate::session::DEVICE;
+
+        let source = Scratch::new();
+        let rebuilt = Scratch::new();
+        let track = prepare_confirmed_online_like(&source);
+        let original = InputInventory::capture(&source.0).unwrap();
+        original.print("healthy online source, before copying");
+        fs::create_dir(&rebuilt.0).unwrap();
+        fs::copy(source.0.join(DEVICE), rebuilt.0.join(DEVICE)).unwrap();
+        copy_online_fixture_tree(&source.0.join(JOURNAL), &rebuilt.0.join(JOURNAL));
+        let copied = InputInventory::capture(&rebuilt.0).unwrap().online_inputs();
+        assert!(!rebuilt.0.join(DATABASE).exists());
+        let device: DeviceId = fs::read_to_string(rebuilt.0.join(DEVICE)).unwrap().trim().parse().unwrap();
+        let mut journal = Journal::open(&rebuilt.0.join(JOURNAL), device).unwrap();
+        let passport = journal.state().passports.into_iter().find(|p| p.track == track).unwrap();
+        assert_eq!(passport.title, "In My Dreams");
+        assert!(!passport.sources.is_empty(), "the copied journal must contain the online sources");
+        println!("copied_online_passport track={track} title={:?} sources={:?}", passport.title, passport.sources);
+        let opened = Database::open(&rebuilt.0.join(DATABASE), IntegrityCheck::Skip).unwrap();
+        assert!(opened.recovery.is_none(), "a newly created valid database must not be recovered");
+        let db = opened.db;
+        assert!(!db.user_data(track).unwrap().liked);
+        assert_eq!(db.journal_mark().unwrap(), None);
+        assert!(db.track_passports().unwrap().is_empty());
+        assert!(db.online_sources(track).unwrap().is_empty());
+        assert!(db.liked_tracks().unwrap().is_empty());
+        println!("before_explicit_rebuild recovery=None liked=false mark=None catalog=empty");
+
+        let mark = journal.mark();
+        rebuild(&journal, &db).unwrap();
+        assert!(db.user_data(track).unwrap().liked);
+        assert_eq!(db.journal_mark().unwrap(), Some(mark));
+        assert!(db.track_passports().unwrap().is_empty(), "rebuild alone must not supply the catalog");
+        assert!(db.liked_tracks().unwrap().is_empty());
+        println!("after_explicit_rebuild liked=true mark={mark:?} catalog=empty");
+
+        let restored = relink(&mut journal, &db).unwrap();
+        assert!(restored > 0, "explicit relink must materialize the online catalog");
+        assert_eq!(db.track_passport(track).unwrap(), Some(passport.clone()));
+        assert_eq!(db.online_sources(track).unwrap(), passport.sources);
+        let rows = db.liked_tracks().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!((rows[0].id, rows[0].title.as_str()), (track, "In My Dreams"));
+        assert_eq!(db.journal_mark().unwrap(), Some(mark));
+        let catalog = db.track_passports().unwrap();
+        let materialized: Vec<_> = catalog.iter().map(|p| db.track_passport(p.track).unwrap().unwrap()).collect();
+        println!("after_explicit_relink restored={restored} liked_track={track} catalog={catalog:?} mark={mark:?}");
+        assert_eq!(relink(&mut journal, &db).unwrap(), 0);
+        assert_eq!(db.track_passports().unwrap(), catalog);
+        let repeated: Vec<_> = catalog.iter().map(|p| db.track_passport(p.track).unwrap().unwrap()).collect();
+        assert_eq!(repeated, materialized);
+        assert_eq!(db.liked_tracks().unwrap(), rows);
+        assert_eq!(db.journal_mark().unwrap(), Some(mark));
+        println!("repeated_explicit_relink restored=0 catalog_and_sources_and_liked_rows_unchanged=true mark={mark:?}");
+        drop(journal);
+        drop(db);
+        assert!(InputInventory::capture(&rebuilt.0).unwrap().online_inputs() == copied);
+        for attempt in 1..=2 {
+            let core = Core::open(rebuilt.path()).unwrap();
+            let rows = core.liked_tracks().unwrap();
+            assert_eq!(rows.len(), 1);
+            assert_eq!((rows[0].id, rows[0].title.as_str()), (track, "In My Dreams"));
+            assert!(core.user_data(track).unwrap().liked);
+            let report = core.startup_report().unwrap();
+            let flags = (report.database_recovered, report.restored_from_journal, report.journal_started_over);
+            println!("ordinary_open #{attempt}: liked_track={track} title=In My Dreams startup_flags={flags:?}");
+            assert_eq!(flags, (false, false, false));
+            drop(core);
+            assert!(InputInventory::capture(&rebuilt.0).unwrap().online_inputs() == copied);
+        }
+        assert!(InputInventory::capture(&source.0).unwrap() == original, "healthy online source bytes changed");
+    }
+
+    fn prepare_confirmed_online_like(dir: &Scratch) -> plinth_types::TrackId {
+        let core = online(dir, recorded());
+        let album = core.online_album("archive.org".to_owned(), "MIXG031".to_owned()).unwrap().tracks;
+        let ids = core.add_online_tracks("archive.org".to_owned(), album).unwrap();
+        let track = ids[1];
+        core.like(track).unwrap();
+        assert!(core.user_data(track).unwrap().liked);
+        let rows = core.liked_tracks().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!((rows[0].id, rows[0].title.as_str()), (track, "In My Dreams"));
+        println!("confirmed_online_like=true track={track} title=In My Dreams");
+        drop(core);
+        assert!(!dir.0.join(format!("{DATABASE}-wal")).exists(), "closed fixture must have no WAL");
+        track
+    }
+
+    fn copy_online_fixture_tree(source: &Path, target: &Path) {
+        fs::create_dir(target).unwrap();
+        for child in fs::read_dir(source).unwrap() {
+            let child = child.unwrap();
+            let kind = child.file_type().unwrap();
+            let destination = target.join(child.file_name());
+            if kind.is_dir() {
+                copy_online_fixture_tree(&child.path(), &destination);
+            } else {
+                assert!(kind.is_file(), "healthy online fixture contains an unexpected non-file");
+                fs::copy(child.path(), destination).unwrap();
+            }
+        }
+    }
+
+    #[derive(PartialEq, Eq)]
+    struct InputInventory(std::collections::BTreeMap<std::path::PathBuf, InputEntry>);
+
+    #[derive(PartialEq, Eq)]
+    enum InputEntry {
+        Directory,
+        File(Vec<u8>),
+        Symlink(std::path::PathBuf),
+        Other(fs::FileType),
+    }
+
+    impl InputInventory {
+        fn online_inputs(mut self) -> Self {
+            self.0.retain(|path, _| path == Path::new(crate::session::DEVICE) || path.starts_with(JOURNAL));
+            self
+        }
+
+        fn capture(root: &std::path::Path) -> std::io::Result<Self> {
+            let mut inventory = Self(std::collections::BTreeMap::new());
+            inventory.visit(root, std::path::Path::new(""))?;
+            Ok(inventory)
+        }
+
+        fn visit(&mut self, root: &std::path::Path, relative: &std::path::Path) -> std::io::Result<()> {
+            let path = if relative.as_os_str().is_empty() { root.to_path_buf() } else { root.join(relative) };
+            let kind = fs::symlink_metadata(&path)?.file_type();
+            // Исключается лишь обычный lock непосредственно в корне.
+            if relative == std::path::Path::new("lock") && kind.is_file() {
+                return Ok(());
+            }
+            let entry = if kind.is_symlink() {
+                InputEntry::Symlink(fs::read_link(&path)?)
+            } else if kind.is_dir() {
+                InputEntry::Directory
+            } else if kind.is_file() {
+                InputEntry::File(fs::read(&path)?)
+            } else {
+                InputEntry::Other(kind)
+            };
+            self.0.insert(relative.to_path_buf(), entry);
+            if kind.is_dir() {
+                for child in fs::read_dir(&path)? {
+                    self.visit(root, &relative.join(child?.file_name()))?;
+                }
+            }
+            Ok(())
+        }
+
+        fn print(&self, label: &str) {
+            println!("inventory {label}:");
+            for (path, entry) in &self.0 {
+                let description = match entry {
+                    InputEntry::Directory => "directory".to_owned(),
+                    InputEntry::File(bytes) if path == std::path::Path::new(DATABASE) && bytes.len() >= 64 => {
+                        let version = u32::from_be_bytes(bytes[60..64].try_into().unwrap());
+                        format!("file bytes={} user_version={version}", bytes.len())
+                    }
+                    InputEntry::File(bytes) => format!("file bytes={}", bytes.len()),
+                    InputEntry::Symlink(target) => format!("symlink target={}", target.display()),
+                    InputEntry::Other(kind) => format!("other type={kind:?}"),
+                };
+                println!("  {}: {description}", path.display());
+            }
+        }
+        fn compare(&self, expected: &Self, prefix: &str, failures: &mut Vec<String>) {
+            for (path, entry) in &expected.0 {
+                match self.0.get(path) {
+                    None => failures.push(format!("{prefix}: missing input {}", path.display())),
+                    Some(actual) if actual != entry => {
+                        failures.push(format!("{prefix}: input type, bytes or link changed: {}", path.display()));
+                    }
+                    Some(_) => {}
+                }
+            }
+            for path in self.0.keys() {
+                if !expected.0.contains_key(path) {
+                    failures.push(format!("{prefix}: unexpected input {}", path.display()));
+                }
+            }
+        }
+    }
+
+    fn assert_refuses_online_twice_without_changing_inputs(dir: &Scratch, healthy_online_inputs: &InputInventory) {
+        let expected = InputInventory::capture(&dir.0).expect("initial input inventory must be readable");
+        assert!(
+            expected
+                .0
+                .iter()
+                .filter(|(path, _)| {
+                    path.as_path() == Path::new(crate::session::DEVICE) || path.starts_with(JOURNAL)
+                })
+                .eq(healthy_online_inputs.0.iter()),
+            "fault changed device/journal"
+        );
+        expected.print("after fault, before first open");
+        const MESSAGE: &str = "Невозможно определить актуальные данные библиотеки. Доступные исходные файлы сохранены.";
+        let mut failures = Vec::new();
+        for index in 1..=2 {
+            let prefix = format!("open #{index}");
+            let outcome = match Core::open(dir.path()) {
+                Err(CoreError::Unavailable { message }) => {
+                    if message != MESSAGE {
+                        failures.push(format!("{prefix}: expected refusal message {MESSAGE:?}, actual {message:?}"));
+                    }
+                    format!("Unavailable({message:?})")
+                }
+                Err(error) => {
+                    failures.push(format!("{prefix}: expected Unavailable, actual {error:?}"));
+                    format!("{error:?}")
+                }
+                Ok(core) => {
+                    drop(core);
+                    failures.push(format!("{prefix}: expected Unavailable, actual Ok(Core)"));
+                    "Ok(Core), closed".to_owned()
+                }
+            };
+            match InputInventory::capture(&dir.0) {
+                Ok(actual) => {
+                    eprintln!("{prefix}: {outcome}, inventory_exact={}", actual == expected);
+                    actual.print(&format!("after {prefix}"));
+                    actual.compare(&expected, &prefix, &mut failures);
+                }
+                Err(error) => {
+                    eprintln!("{prefix}: {outcome}, input inventory unreadable: {error}");
+                    failures.push(format!("{prefix}: input inventory unreadable: {error}"));
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 }

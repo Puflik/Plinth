@@ -834,3 +834,84 @@ Scoped fmt/Clippy — exit 0. `protection.log` подтверждает все �
 ## Ревью
 
 Защита E21–E36 на f24c6718 принята независимым Astra max в `journal-loss-16-review-20261228.md`. Новая отдельная защита E08 выполнена по следующему изолированному допуску строк 56–71: требуется независимое `gpt-6-astra`, `max`, её фактического нового SHA и трёх runtime-результатов до любого production. Широкого test-only/production-допуска нет; остальные сценарии, recovery и полный цикл требуют отдельного назначения. E49 остаётся неснятым; релизы/merge main не разрешены.
+
+### E48, 2026-12-29 — узкое назначение до тестов
+
+- **Ветка/worktree/основа:** `work/journal-ffi-expectations`, `/home/puflik/src/Plinth-journal-ffi-expectations`, `8b87e3b5dda67f72d0e66cea08f20f5e8507881f`; исходный worktree чистый. Источник принятого Astra max решения — `journal-e41-e42-review-20261229.md:25–35` основного клона. Проверенные координатором окна 23%/50%, постоянное согласие Sol действует. Планировщик фактически `gpt-6.1-sol`, `xhigh`, без замены модели и без подагентов. Использованы README/AGENT_ROLES/TEMPLATE, ограниченные CODEX и rust-testing/rust-patterns; граф отстаёт, scoped graphify выполнен координатором.
+- **Цель/решение:** отдельная пара A/H только E48 доказывает требуемый отказ автоматического ремонта SQL и совместимость явных нижних `rebuild` затем `relink`. Это test-only этап для пользовательских данных; production-реализация требует нового независимого Astra max ревью плана, H/A и границы защиты.
+- **Файлы/инварианты:** менять только этот документ и существующий `#[cfg(test)] mod tests` в `core/ffi/src/api/online_api.rs`. Production-префикс, E49/все прежние соседи и helpers, подключения, зависимости, 49+16 строки и прежние опоры (включая test-модуль session/16bde1f) сохраняются побайтово. Новые helpers локальны модулю. Используются только существующие recorded fixture MIXG031 и синтетические записи; реальной сети, аудиозаписей и запросов нет.
+- **План/тесты:** сохранить исходник, адресно подтвердить прежний E48 GREEN; добавить самостоятельный H со старым E48 и подтвердить GREEN до его замены. H имеет независимые source/rebuilt Scratch, подтверждённые like(ids[1])/user_data/ровно In My Dreams, копирует только здоровые device/journal (каталог Scratch создать явно), сверяет исходную полную опись, паспорт ID/online sources. Новая SQL: recovery=None, like=false, mark=None, пустой online catalog. Явный rebuild даёт like=true/точный mark, отдельный relink возвращает положительное число и материализует нужный паспорт/sources/единственный liked ID/название; повтор relink=0 без дублей/изменения catalog/mark. После закрытия lower writers два обычных Core open без online/scan дают тот же ID/название и три false; точная опись скопированных device/journal и здорового источника неизменна. Сохранить GREEN-H исходник со старым E48.
+- **A/инварианты:** только после GREEN H заменить ровно старый E48 на `damaged_sql_with_a_liked_online_track_refuses_twice`. Своя confirmed установка, закрытый Core/нет WAL; изменить строго [0,4096)=DE, сохранив длину/весь суффикс/device/journal. После fault никаких lower open/rebuild/relink. Одна рекурсивная post-fault опись (пути/типы/bytes/пустые каталоги/symlink-цели, без следования ссылкам), исключён лишь обычный корневой lock. Две попытки Core::open требуют точный Unavailable и `Невозможно определить актуальные данные библиотеки. Доступные исходные файлы сохранены.`; каждая сравнивается с одной описью, ошибочный Ok закрыть, нарушения накопить до второй попытки.
+- **Проверки:** cwd=core, Rust 1.98.1, debug=0, свой core/target и `/tmp/plinth-e48-sol-_mqauv4h/tmp`. Baseline/H/A — каждый отдельным полным именем `cargo +1.98.1 test --locked --offline -p plinth-ffi --lib <name> -- --exact --test-threads=1 --nocapture`; затем только `api::online_api::tests::` одним прогоном. Baseline/H GREEN, A содержательный runtime RED после двух попыток, все остальные онлайн-соседи включая E49 GREEN. Проектный rustfmt ограничить модулем, затем cargo fmt -p plinth-ffi -- --check, cargo clippy --locked --offline -p plinth-ffi --all-targets -- -D warnings, git diff --check; побайтовая защита всех прежних опор и 49+16. Не включать весь online_api.rs в старые опоры, защищающие лишь его подключение. Exact argv/env/exit и runtime-данные — в `/tmp/plinth-e48-sol-_mqauv4h`, исходный снимок `before-online_api.rs`.
+- **Готово/остановка:** разрешённый diff, содержательные baseline/H/A/соседи, неизменные защиты; одна коррекция неожиданного сбоя, повторный — стоп. Противоречие H/fault/oracle сразу вернуть Astra со старым тестом, ожидания не ослаблять. При успехе два локальных `git commit --only -F <файл>` без AI-подписи: тест+задание, затем docs-only SHA защиты только test-модуля online_api.rs; прежние опоры не заменять. Push/main/merge/rebase/release, E49/M110 и иные этапы не разрешены.
+
+#### Отчёт E48 по ходу
+
+Назначение записано до правок тестов. Исходные bytes и 49+16 оригиналов сохранены в `/tmp/plinth-e48-sol-_mqauv4h`. Независимое Astra max до production обязательно; данное назначение production не реализует.
+
+- E48 runtime `api::online_api::tests::a_liked_online_track_is_back_right_after_a_damaged_database`: exit 0, 0.255s; exact argv/env/output — `/tmp/plinth-e48-sol-_mqauv4h/a_liked_online_track_is_back_right_after_a_damaged_database.json`/`/tmp/plinth-e48-sol-_mqauv4h/a_liked_online_track_is_back_right_after_a_damaged_database.log`.
+
+- E48 runtime `api::online_api::tests::explicitly_rebuilt_online_fixture_lists_the_liked_track_without_scanning`: exit 0, 3.179s; exact argv/env/output — `/tmp/plinth-e48-sol-_mqauv4h/explicitly_rebuilt_online_fixture_lists_the_liked_track_without_scanning.json`/`/tmp/plinth-e48-sol-_mqauv4h/explicitly_rebuilt_online_fixture_lists_the_liked_track_without_scanning.log`.
+
+- E48 runtime `api::online_api::tests::explicitly_rebuilt_online_fixture_lists_the_liked_track_without_scanning`: exit 0, 1.551s; exact argv/env/output — `/tmp/plinth-e48-sol-_mqauv4h/explicitly_rebuilt_online_fixture_lists_the_liked_track_without_scanning.json`/`/tmp/plinth-e48-sol-_mqauv4h/explicitly_rebuilt_online_fixture_lists_the_liked_track_without_scanning.log`.
+
+H GREEN получен до замены E48, затем повторён после проектного форматирования: новый чистый SQL имел recovery=None/like=false/mark=None/пустой catalog; rebuild дал like=true/точный mark при пустом catalog; relink восстановил ровно один трек, его materialized passport и два online sources. Повторный relink=0, catalog/sources/liked rows/mark прежние. Два обычных Core open без подключения online дали тот же ID, In My Dreams и (false,false,false). Точная опись скопированных device/journal и здорового source сохранена. GREEN-H исходник со старым E48 сохранён как `h-green-with-old-e48-online_api.rs`; исходная baseline GREEN. Теперь заменён только прежний E48 на A; helpers/соседи/E49 остаются прежними. Неожиданных сбоев/коррекций пока нет.
+
+- E48 runtime `api::online_api::tests::damaged_sql_with_a_liked_online_track_refuses_twice`: exit 101, 2.077s; exact argv/env/output — `/tmp/plinth-e48-sol-_mqauv4h/damaged_sql_with_a_liked_online_track_refuses_twice.json`/`/tmp/plinth-e48-sol-_mqauv4h/damaged_sql_with_a_liked_online_track_refuses_twice.log`.
+
+Первый A — содержательный runtime RED: обе попытки ошибочно Ok(Core), SQL заменена и добавлена library.db.corrupt-*. Обе ошибки сохранности накоплены. Статическая сверка затем убрала лишний полный capture для отдельной проверки device/journal: единственная исходная post-fault опись теперь одновременно проверяет device/journal против healthy snapshot и служит общим oracle обеим попыткам; ожидания/fault не ослаблены. GREEN-H функции и прежние соседи не менялись. Первоначальные H/A логи сохранены отдельно; неожиданных сбоев не было.
+
+- E48 runtime `api::online_api::tests::damaged_sql_with_a_liked_online_track_refuses_twice`: exit 101, 1.828s; exact argv/env/output — `/tmp/plinth-e48-sol-_mqauv4h/damaged_sql_with_a_liked_online_track_refuses_twice.json`/`/tmp/plinth-e48-sol-_mqauv4h/damaged_sql_with_a_liked_online_track_refuses_twice.log`.
+
+- E48 online-neighbors: exit 101, 0.638s; exact argv/env/output — `/tmp/plinth-e48-sol-_mqauv4h/online-neighbors.json`/`/tmp/plinth-e48-sol-_mqauv4h/online-neighbors.log`.
+
+- E48 fmt: exit 0, 0.182s; exact argv/env/output — `/tmp/plinth-e48-sol-_mqauv4h/fmt.json`/`/tmp/plinth-e48-sol-_mqauv4h/fmt.log`.
+
+- E48 clippy: exit 0, 2.204s; exact argv/env/output — `/tmp/plinth-e48-sol-_mqauv4h/clippy.json`/`/tmp/plinth-e48-sol-_mqauv4h/clippy.log`.
+
+#### Команды и итог проверки E48
+
+Фактически `gpt-6.1-sol`, `xhigh`, без подагентов. Исходная baseline: 1 PASS/0 FAIL/0 ignored (runtime 0.07s); H до замены E48: 1 PASS/0 FAIL/0 ignored (runtime 0.07s), после форматирования также GREEN (runtime 0.07s). Финальная A: 0 PASS/1 runtime FAIL/0 ignored (runtime 0.07s), exit 101; обе попытки ошибочно дали Ok(Core), изменили SQL и сохранили новый `library.db.corrupt-1798494824041`. Сравнение обеих попыток с единственной исходной post-fault описью — false. Это ожидаемый RED действующего авторемонта, не compile/setup failure. SQL до/после fault: 249856 bytes, строго первые 4096 равны DE, весь суффикс и device/journal сохранены до открытия; WAL отсутствует.
+
+H после форматирования использовал track `01a2bea4-0e4d-7628-a9a5-740490c43723`; JournalMark { journal: -7451646116317449928, seq: 1 }. До rebuild SQL была новой: recovery=None, like=false, mark=None, catalog/online sources/liked rows пусты. После rebuild like=true/точный mark, catalog ещё пуст; отдельный relink вернул 1, материализовал точный паспорт и MP3/Vorbis sources MIXG031, единственная liked row — тот же ID и In My Dreams. Повторный relink=0, весь catalog/materialized sources/liked rows/mark побайтово либо по значениям прежние. Нижние writers закрыты до двух обычных Core open; оба дали тот же ID/название, like=true, три startup-флага false. Исходная здоровая полная опись и точная опись скопированных device/journal сохранились. H в окончательном онлайн-наборе также GREEN.
+
+Онлайн-набор: **13 PASS / 1 runtime FAIL / 0 ignored**, exit 101, 240 filtered, runtime 0.53s. Единственная ошибка — новая A; E49 и все прежние соседи GREEN:
+
+| Полное имя после `api::online_api::tests::` | Исход |
+| --- | --- |
+| `search_gives_a_section_per_provider` | GREEN |
+| `switched_off_there_are_no_sections_and_no_streams` | GREEN |
+| `no_network_is_a_problem_of_the_section_not_an_error` | GREEN |
+| `album_tracks_carry_their_variants` | GREEN |
+| `added_tracks_play_flac_on_wifi_and_mp3_on_cellular` | GREEN |
+| `a_format_without_a_decoder_is_not_picked_while_there_is_another` | GREEN |
+| `known_tracks_are_found_without_adding_the_rest` | GREEN |
+| `added_tracks_are_liked_and_listed_like_local_ones` | GREEN |
+| `a_liked_online_track_comes_back_with_a_journal_from_the_backup` | GREEN |
+| `a_local_track_has_no_stream` | GREEN |
+| `broken_tracks_from_kotlin_are_refused` | GREEN |
+| `kotlin_gets_the_policy_headers_and_timeout` | GREEN |
+| `explicitly_rebuilt_online_fixture_lists_the_liked_track_without_scanning` | GREEN |
+| `damaged_sql_with_a_liked_online_track_refuses_twice` | RED (две попытки) |
+
+Exact argv/cwd/env/exit/duration каждого адресного запуска и проверок сохранены в `/tmp/plinth-e48-sol-_mqauv4h/*.json`, вывод — в одноимённых `.log`. `h-initial-green.*` и `a-initial-red.*` сохраняют первые исходы, `before-online_api.rs` — исходник baseline, `h-green-with-old-e48-online_api.rs` — GREEN-H со старым E48. GREEN-H/prepare/copy-helper побайтово идентичны финалу. Скрипты `run.py`, `checks.py`, `add-h.py`, `add-a.py`, `protection.py` сохраняют порядок и конкретные операции. Неожиданных сбоев/попыток исправления не было; после первого ожидаемого A RED выполнено только документированное объединение post-fault capture без изменения oracle.
+
+```text
+# cwd=/home/puflik/src/Plinth-journal-ffi-expectations/core
+# CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
+# CARGO_TARGET_DIR=/home/puflik/src/Plinth-journal-ffi-expectations/core/target
+# TMPDIR=/tmp/plinth-e48-sol-_mqauv4h/tmp
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib api::online_api::tests::a_liked_online_track_is_back_right_after_a_damaged_database -- --exact --test-threads=1 --nocapture
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib api::online_api::tests::explicitly_rebuilt_online_fixture_lists_the_liked_track_without_scanning -- --exact --test-threads=1 --nocapture
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib api::online_api::tests::damaged_sql_with_a_liked_online_track_refuses_twice -- --exact --test-threads=1 --nocapture
+cargo +1.98.1 test --locked --offline -p plinth-ffi --lib api::online_api::tests:: -- --test-threads=1 --nocapture
+cargo +1.98.1 fmt -p plinth-ffi -- --check
+cargo +1.98.1 clippy --locked --offline -p plinth-ffi --all-targets -- -D warnings
+# cwd=/home/puflik/src/Plinth-journal-ffi-expectations
+python3 /tmp/plinth-e48-sol-_mqauv4h/protection.py
+git diff --check 8b87e3b5dda67f72d0e66cea08f20f5e8507881f
+```
+
+Scoped fmt/Clippy exit 0. Форматирование выполнялось через временный исходник по `core/rustfmt.toml`; production-префикс перед записью проверен побайтово. `protection.log` подтвердил 49 исходных матричных строк (SHA256 b132b7397a831f93519de987740c8154085ea0a06d623c9c2b9156618d54eef1) и 16 отдельных loss-строк (6648225d1ef7720ef786bfb507ce62ab92aa206bb6296d9c4a1a44bdb49b8960), прежние полные опоры b91a1a80d6fe37ff834dd1aec26318769dfd0c6c (2 файла), c250c368e8e6be75544724b3e69e335b44756aa4 (2), 9971b103b6d0e15be826ec1bb10e4ed36ccc9487 (4), ea7638f5498d93cf0e8aafa2a1809a0d59fc40ec (54), f24c6718b608d4cecf4620048c09bb21d44f463a (2), E08/7437714138ed6e57c2e07865bc9e42975494060c, E46/1a17fe534adcab06e4b2c8bf996ba8fcbd2fb514, E44/a9d09e08184bda13bef04e4adcd647166460fee8, lib.rs/f4e66e2921fd8bfba4f0539037efc1ae2cc565ee. Test-модуль session.rs побайтово на 16bde1f4c8a0520c0104b786b6aab47cd089cfb1, SHA256 b29989ded2ce07aea53124da37a66bab90ed51426bf6c58573747ae92082da6e. Историческая 63165e6 и прежние опоры не заменены. Все старые online-соседи/helpers/imports/E49, production-префикс и подключения сохранены; весь diff от основы содержит ровно два разрешённых файла. В проверку прежних опор не включён целиком online_api.rs вместо его подключения.
+
+Первый локальный коммит включает только этот файл и test-модуль online_api.rs; последующий docs-only закрепит полный SHA защиты только существующего test-модуля, включая A/H и новые helpers. До production обязательно новое независимое Astra max H/A и границы защиты. Полные workspace/Android/CI, реальный process-kill/power-loss, реальная сеть, recovery API/UX и E49/M110 этим этапом не проверены и не разрешены; push/main/merge/rebase/release не выполняются. Граф отстаёт.
