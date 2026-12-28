@@ -222,61 +222,90 @@ fn validate_schema(conn: &Connection, version: u32) -> Result<(), ProbeError> {
     for part in schema.split(") STRICT;") {
         let Some((_, definition)) = part.split_once("CREATE TABLE ") else { continue };
         let Some((table, body)) = definition.split_once(" (") else { continue };
-        let sql: Option<String> = conn
-            .query_row("SELECT sql FROM sqlite_schema WHERE type='table' AND name=?1", [table], |r| r.get(0))
-            .optional()
-            .map_err(sql_error)?;
-        let sql = sql.ok_or(ProbeError::Incomplete)?;
-        if !sql.trim_end().to_ascii_uppercase().ends_with("STRICT") {
-            return Err(ProbeError::Malformed);
-        }
         let mut expected = Vec::new();
+        let primary_key = body.lines().find_map(|line| {
+            line.trim().strip_prefix("PRIMARY KEY (").and_then(|key| key.split_once(')').map(|(key, _)| key))
+        });
         for line in body.lines() {
             let mut words = line.split_whitespace();
-            if let (Some(name), Some(kind)) = (words.next(), words.next()) {
-                if matches!(kind, "TEXT" | "INTEGER" | "BLOB" | "REAL") {
-                    expected.push((name, kind));
-                }
+            if let (Some(name), Some(kind)) = (words.next(), words.next().map(|kind| kind.trim_end_matches(',')))
+                && matches!(kind, "TEXT" | "INTEGER" | "BLOB" | "REAL")
+            {
+                let pk = if line.contains("PRIMARY KEY") {
+                    1
+                } else {
+                    primary_key
+                        .and_then(|key| key.split(',').position(|component| component.trim() == name))
+                        .map_or(0, |index| index as i64 + 1)
+                };
+                expected.push((name, kind, line.contains("NOT NULL") || pk != 0, pk));
             }
         }
         if version >= 3 {
             match table {
                 "track" | "album" => {
-                    expected.push(("title_sort", "TEXT"));
-                    expected.push(("artist_sort", "TEXT"));
+                    expected.push(("title_sort", "TEXT", true, 0));
+                    expected.push(("artist_sort", "TEXT", true, 0));
                 }
-                "artist" => expected.push(("name_sort", "TEXT")),
+                "artist" => expected.push(("name_sort", "TEXT", true, 0)),
                 _ => {}
             }
         }
         if version >= 4 && matches!(table, "track" | "album") {
-            expected.push(("sort_artist_credit", "TEXT"));
+            expected.push(("sort_artist_credit", "TEXT", false, 0));
         }
         check_columns(conn, table, &expected)?;
     }
     if version >= 2 {
-        let mut expected = vec![("source", "BLOB"), ("modified_at", "INTEGER"), ("size", "INTEGER")];
+        let mut expected =
+            vec![("source", "BLOB", true, 1), ("modified_at", "INTEGER", true, 0), ("size", "INTEGER", true, 0)];
         if version >= 3 {
-            expected.push(("folder", "TEXT"));
+            expected.push(("folder", "TEXT", true, 0));
         }
         check_columns(conn, "scan_file", &expected)?;
     }
     Ok(())
 }
 
-fn check_columns(conn: &Connection, table: &str, expected: &[(&str, &str)]) -> Result<(), ProbeError> {
+fn check_columns(conn: &Connection, table: &str, expected: &[(&str, &str, bool, i64)]) -> Result<(), ProbeError> {
+    let kind: Option<String> = conn
+        .query_row("SELECT type FROM sqlite_schema WHERE name=?1", [table], |r| r.get(0))
+        .optional()
+        .map_err(sql_error)?;
+    match kind.as_deref() {
+        None => return Err(ProbeError::Incomplete),
+        Some("table") => {}
+        _ => return Err(ProbeError::Malformed),
+    }
+    let strict: bool = conn
+        .query_row("SELECT strict FROM pragma_table_list(?1) WHERE schema='main' AND name=?1", [table], |r| r.get(0))
+        .map_err(sql_error)?;
+    if !strict {
+        return Err(ProbeError::Malformed);
+    }
     let mut statement = conn.prepare(&format!("PRAGMA table_info({table})")).map_err(sql_error)?;
     let actual = statement
-        .query_map([], |r| Ok((r.get::<_, String>(1)?, r.get::<_, String>(2)?)))
+        .query_map([], |r| {
+            Ok((r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, bool>(3)?, r.get::<_, i64>(5)?))
+        })
         .map_err(sql_error)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(sql_error)?;
-    for (name, kind) in expected {
-        match actual.iter().find(|(n, _)| n == name) {
+    for (name, kind, not_null, pk) in expected {
+        match actual.iter().find(|(n, ..)| n == name) {
             None => return Err(ProbeError::Incomplete),
-            Some((_, actual_kind)) if actual_kind != kind => return Err(ProbeError::Malformed),
+            Some((_, actual_kind, actual_not_null, actual_pk))
+                if actual_kind != kind || actual_not_null != not_null || actual_pk != pk =>
+            {
+                return Err(ProbeError::Malformed);
+            }
             _ => {}
         }
+    }
+    if actual.iter().filter(|(_, _, _, pk)| *pk != 0).count()
+        != expected.iter().filter(|(_, _, _, pk)| *pk != 0).count()
+    {
+        return Err(ProbeError::Malformed);
     }
     Ok(())
 }
@@ -344,7 +373,7 @@ fn be32(bytes: &[u8]) -> u32 {
     u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
 }
 fn checksum(bytes: &[u8], little: bool, mut sum: (u32, u32)) -> (u32, u32) {
-    for pair in bytes.chunks_exact(8) {
+    for pair in bytes.as_chunks::<8>().0 {
         let word = |b: &[u8]| if little { u32::from_le_bytes([b[0], b[1], b[2], b[3]]) } else { be32(b) };
         sum.0 = sum.0.wrapping_add(word(&pair[..4])).wrapping_add(sum.1);
         sum.1 = sum.1.wrapping_add(word(&pair[4..])).wrapping_add(sum.0);
@@ -380,8 +409,16 @@ fn validate_wal(wal: &[u8]) -> Result<(), ProbeError> {
         if rest.len() < 24 {
             return Err(ProbeError::Incomplete);
         }
-        // RESTART leaves complete frames from the previous salt generation.
+        // Salt alone does not distinguish RESTART residue from a damaged
+        // current frame: its checksum excludes salt and still links it to us.
         if rest[8..16] != wal[16..24] {
+            if rest.len() >= 24 + page {
+                let frame_sum = checksum(&rest[..8], little, sum);
+                let frame_sum = checksum(&rest[24..24 + page], little, frame_sum);
+                if frame_sum == (be32(&rest[16..]), be32(&rest[20..])) {
+                    return Err(ProbeError::Malformed);
+                }
+            }
             return Ok(());
         }
         if rest.len() < 24 + page {

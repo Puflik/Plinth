@@ -12,7 +12,7 @@ use plinth_types::{EntityId, TrackId};
 use yrs::encoding::read::Cursor;
 use yrs::updates::decoder::{Decode, Decoder, DecoderV1, DecoderV2};
 use yrs::updates::encoder::Encode;
-use yrs::{Doc, ReadTxn, StateVector, Transact, Update};
+use yrs::{Array, Doc, Map, ReadTxn, StateVector, Transact, Update};
 
 use super::JournalState;
 use super::doc::Roots;
@@ -164,6 +164,20 @@ fn inspect(input: JournalInput<'_>) -> Result<JournalInspection, InspectError> {
     // Dependencies may cross frames and are checked only after all frames.
     if txn.store().pending_update().is_some() || txn.store().pending_ds().is_some() {
         return Err(InspectError::Incomplete);
+    }
+    // A Yrs root can expose both map and sequence content regardless of the
+    // representation selected by Roots. The tolerant domain reader sees one.
+    for name in
+        ["likes", "ratings", "playlists", "entries", "subscriptions", "blocks", "settings", "passports", "superseded"]
+    {
+        if txn.get_array(name).is_some_and(|array| array.len(&txn) != 0) {
+            return Err(InspectError::Malformed);
+        }
+    }
+    for name in ["plays", "decisions"] {
+        if txn.get_map(name).is_some_and(|map| map.len(&txn) != 0) {
+            return Err(InspectError::Malformed);
+        }
     }
     let state = roots.state(&txn);
     if state.unreadable != 0 {

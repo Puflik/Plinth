@@ -5,10 +5,10 @@
 //! транзакции — кадром в хвост файла (`store.rs`). Проекция в базу — C3
 //! (`apply.rs`, `rebuild.rs`, `projection.rs`).
 
-pub mod inspect;
 mod apply;
 mod codec;
 mod doc;
+pub mod inspect;
 #[cfg(test)]
 mod inspect_history_tests;
 #[cfg(test)]
