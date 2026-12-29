@@ -347,6 +347,7 @@ fn refuse_equal_mark_conflict(dir: &Path) -> Result<(), CoreError> {
         }
         None => None,
     };
+    let sql_missing_or_damaged = matches!(&sql, None | Some(Err(ProbeError::Malformed | ProbeError::Incomplete)));
     let inspected =
         inspect_journal(JournalInput { snapshot: sources[4].bytes.as_deref(), tail: sources[5].bytes.as_deref() });
     let sql_has_history = matches!(
@@ -372,7 +373,7 @@ fn refuse_equal_mark_conflict(dir: &Path) -> Result<(), CoreError> {
         Some(Err(ProbeError::ResourceLimit)) => {
             return Err(CoreError::storage("core: SQLite startup probe resource limit"));
         }
-        // These are outside this additional refusal; not evidence of health.
+        // Missing/malformed SQLite is handled separately after typed errors.
         None | Some(Err(ProbeError::Malformed | ProbeError::Incomplete)) => None,
     };
     let inspected = match inspected {
@@ -393,6 +394,14 @@ fn refuse_equal_mark_conflict(dir: &Path) -> Result<(), CoreError> {
         }
         None | Some(Err(InspectError::Malformed | InspectError::Incomplete)) => false,
     };
+    if sql_missing_or_damaged
+        && sources[3].bytes.is_some()
+        && inspected.as_ref().is_some_and(|probe| probe.mark.seq > 0)
+    {
+        return Err(CoreError::unavailable(
+            "Невозможно определить актуальные данные библиотеки. Доступные исходные файлы сохранены.",
+        ));
+    }
     if sql_has_history
         && (sources[4].bytes.is_none()
             || snapshot_complete
