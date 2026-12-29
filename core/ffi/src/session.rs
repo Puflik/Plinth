@@ -13,7 +13,7 @@
 //! - `lock` — замок: два ядра на одних файлах — два писателя одного журнала.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, TryLockError};
@@ -123,6 +123,7 @@ impl Core {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(io_error("inspect database damage mark", &error)),
         }
+        refuse_equal_mark_conflict(dir)?;
         let device = device(dir)?;
         let database = dir.join(DATABASE);
         let opened = Database::open(&database, IntegrityCheck::Scheduled)?;
@@ -234,6 +235,272 @@ impl Core {
     #[cfg(test)]
     pub(crate) fn panic_inside_the_lock(&self) -> Result<(), CoreError> {
         panic::guard(|| self.with(|_| panic!("on purpose, inside the lock")))
+    }
+}
+
+// A narrow refusal, not a healthy-startup verdict: malformed/incomplete sources
+// still take the historical branch. No original SQLite/Journal handle is opened.
+fn refuse_equal_mark_conflict(dir: &Path) -> Result<(), CoreError> {
+    use plinth_library::db::startup_probe::{ProbeError, SqliteFiles, probe_sqlite};
+    use plinth_sync::journal::inspect::{InspectError, JournalInput, inspect_journal};
+
+    let absolute = std::path::absolute(dir).map_err(|e| io_error("resolve startup directory", &e))?;
+    let mut directories = Vec::new();
+    let mut component = PathBuf::new();
+    for part in absolute.components() {
+        component.push(part);
+        let metadata = fs::symlink_metadata(&component).map_err(|e| io_error("inspect startup directory", &e))?;
+        if !metadata.is_dir() {
+            return Err(CoreError::storage("core: startup path component is not an ordinary directory"));
+        }
+        directories.push((component.clone(), Some(metadata)));
+    }
+    let journal = absolute.join(JOURNAL);
+    let metadata = startup_metadata(&journal)?;
+    if metadata.as_ref().is_some_and(|m| !m.is_dir()) {
+        return Err(CoreError::storage("core: journal is not an ordinary directory"));
+    }
+    directories.push((journal.clone(), metadata));
+
+    // Fixed names bound enumeration to six files; include every SQLite sidecar.
+    let paths = [
+        absolute.join(DATABASE),
+        absolute.join(format!("{DATABASE}-wal")),
+        absolute.join(format!("{DATABASE}-shm")),
+        absolute.join(DEVICE),
+        journal.join("snapshot"),
+        journal.join("tail"),
+    ];
+    let mut sources = Vec::new();
+    let mut total = 0_u64;
+    const MAX_CAPTURE_BYTES: u64 = 256 * 1024 * 1024;
+    for (index, path) in paths.into_iter().enumerate() {
+        let metadata = startup_metadata(&path)?;
+        if let Some(m) = &metadata {
+            if !m.is_file() {
+                return Err(CoreError::storage("core: startup source is not an ordinary file"));
+            }
+            let limit = if index == 3 { 4096 } else { MAX_CAPTURE_BYTES };
+            if m.len() > limit {
+                return Err(CoreError::storage("core: startup source exceeds capture budget"));
+            }
+            total = total.checked_add(m.len()).ok_or_else(|| CoreError::storage("core: startup capture overflow"))?;
+            if total > MAX_CAPTURE_BYTES {
+                return Err(CoreError::storage("core: startup sources exceed total capture budget"));
+            }
+        }
+        sources.push(StartupSource { path, metadata, bytes: None });
+    }
+    // All sizes are checked before any file is opened or allocated.
+    for source in &mut sources {
+        source.capture()?;
+    }
+    if let Some(bytes) = &sources[3].bytes {
+        let text = std::str::from_utf8(bytes).map_err(|_| CoreError::storage("core: invalid existing device id"))?;
+        text.trim().parse::<DeviceId>().map_err(|_| CoreError::storage("core: invalid existing device id"))?;
+    }
+    validate_startup_capture(&directories, &sources)?;
+
+    let sql = match sources[0].bytes.take() {
+        Some(database) => {
+            let files = SqliteFiles { database, wal: sources[1].bytes.take(), shm: sources[2].bytes.take() };
+            let parent = absolute.parent().ok_or_else(|| CoreError::storage("core: no private scratch parent"))?;
+            let scratch = create_startup_scratch(parent)?;
+            let probe_path = scratch.join("sqlite");
+            let result = probe_sqlite(&files, &probe_path);
+            // probe_sqlite can hide cleanup failure when its inspection returns Err.
+            // Never remove that residue: it is evidence, not an input for recovery.
+            require_startup_absent(&probe_path)?;
+            fs::remove_dir(&scratch).map_err(|e| io_error("remove startup scratch", &e))?;
+            require_startup_absent(&scratch)?;
+            Some(result)
+        }
+        None => None,
+    };
+    let inspected =
+        inspect_journal(JournalInput { snapshot: sources[4].bytes.as_deref(), tail: sources[5].bytes.as_deref() });
+    validate_startup_capture(&directories, &sources)?;
+    let sql = match sql {
+        Some(Ok(probe)) => Some(probe),
+        Some(Err(ProbeError::Unsupported)) => {
+            return Err(CoreError::storage("core: unsupported SQLite startup format"));
+        }
+        Some(Err(ProbeError::Access)) => return Err(CoreError::storage("core: SQLite startup probe access failed")),
+        Some(Err(ProbeError::ResourceLimit)) => {
+            return Err(CoreError::storage("core: SQLite startup probe resource limit"));
+        }
+        // These are outside this additional refusal; not evidence of health.
+        None | Some(Err(ProbeError::Malformed | ProbeError::Incomplete)) => None,
+    };
+    let inspected = match inspected {
+        Ok(probe) => Some(probe),
+        Err(InspectError::Unsupported) => return Err(CoreError::storage("core: unsupported journal startup format")),
+        Err(InspectError::ResourceLimit) => {
+            return Err(CoreError::storage("core: journal startup probe resource limit"));
+        }
+        Err(InspectError::Malformed | InspectError::Incomplete) => None,
+    };
+    if let (Some(mut sql), Some(mut inspected)) = (sql, inspected)
+        && (1..=4).contains(&sql.schema_version)
+        && sql.mark == Some(inspected.mark)
+    {
+        // Both readers use this canonical representation of all eight domains.
+        sql.projection.canonicalize();
+        inspected.projection.canonicalize();
+        if sql.projection != inspected.projection {
+            return Err(CoreError::unavailable(
+                "Невозможно определить актуальные данные библиотеки. Доступные исходные файлы сохранены.",
+            ));
+        }
+    }
+    Ok(())
+}
+
+struct StartupSource {
+    path: PathBuf,
+    metadata: Option<fs::Metadata>,
+    bytes: Option<Vec<u8>>,
+}
+
+impl StartupSource {
+    fn capture(&mut self) -> Result<(), CoreError> {
+        let Some(expected) = &self.metadata else { return Ok(()) };
+        let mut options = OpenOptions::new();
+        options.read(true);
+        // Linux/Android UAPI differs on ARM; values are checked against the
+        // platform headers. Do not silently use x86 flags on other targets.
+        #[cfg(all(
+            any(target_os = "linux", target_os = "android"),
+            any(target_arch = "arm", target_arch = "aarch64", target_arch = "x86", target_arch = "x86_64")
+        ))]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            #[cfg(any(target_arch = "arm", target_arch = "aarch64"))]
+            const NOFOLLOW: i32 = 0x8000;
+            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            const NOFOLLOW: i32 = 0x20000;
+            // NOFOLLOW rejects link substitution; NONBLOCK avoids a FIFO hang.
+            options.custom_flags(NOFOLLOW | 2048);
+        }
+        #[cfg(not(all(
+            any(target_os = "linux", target_os = "android"),
+            any(target_arch = "arm", target_arch = "aarch64", target_arch = "x86", target_arch = "x86_64")
+        )))]
+        return Err(CoreError::storage("core: safe startup capture is unsupported on this target"));
+        let mut file = options.open(&self.path).map_err(|e| io_error("open startup source", &e))?;
+        let opened = file.metadata().map_err(|e| io_error("inspect opened startup source", &e))?;
+        if !same_startup_file(expected, &opened)? {
+            return Err(CoreError::storage("core: startup source changed before capture"));
+        }
+        let size = usize::try_from(expected.len()).map_err(|_| CoreError::storage("core: startup source too large"))?;
+        let mut bytes = Vec::new();
+        bytes.try_reserve_exact(size).map_err(|_| CoreError::storage("core: startup capture allocation failed"))?;
+        let mut buffer = [0; 16 * 1024];
+        loop {
+            // At most the validated size plus a single growth-detection byte is read.
+            let limit = buffer.len().min(size - bytes.len() + 1);
+            let count = file.read(&mut buffer[..limit]).map_err(|e| io_error("read startup source", &e))?;
+            if count == 0 {
+                break;
+            }
+            if count > size - bytes.len() {
+                return Err(CoreError::storage("core: startup source grew during capture"));
+            }
+            bytes.extend_from_slice(&buffer[..count]);
+        }
+        let after = file.metadata().map_err(|e| io_error("inspect captured startup source", &e))?;
+        if bytes.len() != size || !same_startup_file(expected, &after)? {
+            return Err(CoreError::storage("core: startup source changed during capture"));
+        }
+        self.bytes = Some(bytes);
+        Ok(())
+    }
+}
+
+fn startup_metadata(path: &Path) -> Result<Option<fs::Metadata>, CoreError> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) => Ok(Some(metadata)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(io_error("inspect startup source", &error)),
+    }
+}
+
+fn same_startup_identity(left: &fs::Metadata, right: &fs::Metadata) -> bool {
+    if left.file_type() != right.file_type() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if left.dev() != right.dev() || left.ino() != right.ino() {
+            return false;
+        }
+    }
+    true
+}
+
+fn same_startup_file(left: &fs::Metadata, right: &fs::Metadata) -> Result<bool, CoreError> {
+    let left_modified = left.modified().map_err(|e| io_error("read startup modification time", &e))?;
+    let right_modified = right.modified().map_err(|e| io_error("read startup modification time", &e))?;
+    if !same_startup_identity(left, right) || left.len() != right.len() || left_modified != right_modified {
+        return Ok(false);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if left.ctime() != right.ctime() || left.ctime_nsec() != right.ctime_nsec() {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn validate_startup_capture(
+    directories: &[(PathBuf, Option<fs::Metadata>)],
+    sources: &[StartupSource],
+) -> Result<(), CoreError> {
+    for (path, expected) in directories {
+        let actual = startup_metadata(path)?;
+        match (expected, &actual) {
+            (None, None) => {}
+            (Some(left), Some(right)) if same_startup_identity(left, right) => {}
+            _ => return Err(CoreError::storage("core: startup directory changed during capture")),
+        }
+    }
+    for source in sources {
+        let actual = startup_metadata(&source.path)?;
+        match (&source.metadata, &actual) {
+            (None, None) => {}
+            (Some(left), Some(right)) if same_startup_file(left, right)? => {}
+            _ => return Err(CoreError::storage("core: startup source changed during inspection")),
+        }
+    }
+    Ok(())
+}
+
+fn create_startup_scratch(parent: &Path) -> Result<PathBuf, CoreError> {
+    for _ in 0..16 {
+        let path = parent.join(format!(".plinth-startup-{}", DeviceId::new()));
+        let mut builder = fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        match builder.create(&path) {
+            Ok(()) => return Ok(path),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(io_error("create private startup scratch", &error)),
+        }
+    }
+    Err(CoreError::storage("core: could not allocate unique startup scratch"))
+}
+
+fn require_startup_absent(path: &Path) -> Result<(), CoreError> {
+    match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(io_error("verify startup scratch cleanup", &error)),
+        Ok(_) => Err(CoreError::storage("core: startup scratch cleanup left a residue")),
     }
 }
 
