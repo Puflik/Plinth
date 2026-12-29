@@ -112,6 +112,10 @@ impl Core {
 
 impl Core {
     fn open_at(dir: &Path) -> Result<Self, CoreError> {
+        #[cfg(target_os = "android")]
+        let android_dir = android_core_directory(dir)?;
+        #[cfg(target_os = "android")]
+        let dir = android_dir.as_ref();
         fs::create_dir_all(dir).map_err(|e| io_error("create data dir", &e))?;
         let lock = lock(dir)?;
         match fs::symlink_metadata(dir.join(format!("{DATABASE}.damaged"))) {
@@ -236,6 +240,32 @@ impl Core {
     pub(crate) fn panic_inside_the_lock(&self) -> Result<(), CoreError> {
         panic::guard(|| self.with(|_| panic!("on purpose, inside the lock")))
     }
+}
+
+// Android exposes user 0 through a system alias. Trust only its exact fixed
+// target and app-private core shape; all resulting components are still checked.
+#[cfg(target_os = "android")]
+fn android_core_directory(dir: &Path) -> Result<std::borrow::Cow<'_, Path>, CoreError> {
+    let unchanged = || std::borrow::Cow::Borrowed(dir);
+    let Some(package) = dir
+        .to_str()
+        .and_then(|path| path.strip_prefix("/data/user/0/"))
+        .and_then(|suffix| suffix.strip_suffix("/files/core"))
+    else {
+        return Ok(unchanged());
+    };
+    if package.is_empty() || package == "." || package == ".." || package.contains('/') {
+        return Ok(unchanged());
+    }
+    let alias = Path::new("/data/user/0");
+    if !startup_metadata(alias)?.is_some_and(|metadata| metadata.file_type().is_symlink()) {
+        return Ok(unchanged());
+    }
+    let target = fs::read_link(alias).map_err(|error| io_error("inspect Android data alias", &error))?;
+    if target.as_os_str() != std::ffi::OsStr::new("/data/data") {
+        return Ok(unchanged());
+    }
+    Ok(std::borrow::Cow::Owned(Path::new("/data/data").join(package).join("files/core")))
 }
 
 // A narrow refusal, not a healthy-startup verdict: malformed/incomplete sources
