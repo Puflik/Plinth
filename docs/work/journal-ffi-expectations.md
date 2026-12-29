@@ -340,6 +340,22 @@ CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo +1.98.1 clippy --lock
 
 ## Отчёт исполнителя
 
+### E46/M102, 2026-12-29 — отчёт реализации
+
+Фактический исполнитель: `gpt-6.1-sol`, `high`; окна координатора 74%/12%, разрешение Sol действует, подагентов нет. Основа `6afed63cca78507897f1f645cdd9fc336aff29c7`. До кода координатор независимо подтвердил адресный runtime RED (`/tmp/plinth-m102-baseline/before.log`) и все 254 исхода полного FFI (`/tmp/plinth-m102-baseline/ffi.log`: 204 PASS/50 FAIL).
+
+В `Core::open_at` после успешного root-lock и до `device()` добавлен `symlink_metadata` для `library.db.damaged`: любой существующий тип даёт точный `Unavailable`; лишь NotFound пропускает прежнее открытие; остальные ошибки идут через существующий `io_error`/Storage. Метка не читается/не снимается, repair/device/pending не запускаются. По прямому уточнению координатора исправлены только два rustdoc-комментария `open`/`check_integrity`, обещавшие ремонт по метке. Test-модуль не изменён. Имя метки связано с существующей константой `DATABASE`. Логи и исходные снимки: `/tmp/plinth-m102-sol-nbqcgt_y`.
+
+Финальная проверка после уточнения `DATABASE`: e46: exit 0, 6.281s; ffi: exit 101, 50.684s; fmt: exit 0, 0.349s; clippy: exit 0, 2.652s. Адресный E46 A выполнен с `--exact --test-threads=1 --nocapture`: оба открытия возвращают точный отказ, полная опись неизменна. Полный FFI: 205 PASS/49 прежних FAIL из 254; `comparison.log` подтверждает одинаковый набор всех имён и ровно одну смену `r1_12_tests::detected_damage_mark_refuses_next_open_without_repair_twice` с FAILED на ok. Все остальные 253 исхода совпали с `/tmp/plinth-m102-baseline/ffi.log`, включая GREEN detector/E45/E47/lock/здоровые reopen/E49. Ожидаемые 49 RED не исправлялись; M110 и доступное восстановление не объявляются готовыми.
+
+Все полные прежние опоры, корпус/изготовитель, подключения, `lib.rs`, test-модуль session/16bde1f и online_api/51232b2 побайтово сохранены; весь исторический документ вместе с 49+16 строками неизменен вне этой вставки отчёта. `protection.log` и `git diff --check` PASS. Первая вспомогательная проверка отчёта неверно нормализовала пустые разделители; выполнена единственная коррекция только `/tmp`-скрипта, повторная строгая побайтовая проверка PASS; production и protected tests ради проверки не менялись.
+
+Exact argv/cwd/env/exit/duration/output: `/tmp/plinth-m102-sol-nbqcgt_y/run.py`, отдельные `e46/ffi/fmt/clippy.json` и `.log`; Rust 1.98.1, cwd `core/`, `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`, собственные worktree target и TMPDIR. Прогон полного FFI: `cargo +1.98.1 test --locked --offline -p plinth-ffi --lib -- --test-threads=1`; fmt: `cargo +1.98.1 fmt -p plinth-ffi -- --check`; строгий Clippy: `cargo +1.98.1 clippy --locked --offline -p plinth-ffi --all-targets -- -D warnings`.
+
+Локальный коммит включает только два назначенных файла через `git commit --only -F`; без AI-подписи. Push/main/merge/rebase/release не выполняются. Требуется независимое Astra max ревью финального кода; граф отстаёт до конца волны.
+
+
+
 ### Постоянная пара E46, 2026-12-28 — назначение до кода
 
 - **Допуск / модель:** принятое независимое `gpt-6-astra`, `max`, ревью `journal-e46-probe-review-20261228.md:25–конец` основного клона; назначение координатора. Назначенный и фактический планировщик `gpt-6.1-sol`, `xhigh`; окна 13%/33% переданы координатором, без подагентов. Граф отстаёт; query уже выполнен координатором, основания сверяются с Git. Прочитаны AGENTS/README/AGENT_ROLES/TEMPLATE и ограниченные CODEX/задание; применён rust-testing.

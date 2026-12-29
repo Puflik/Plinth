@@ -70,8 +70,8 @@ impl Core {
     /// [`Core::startup_report`]. Снимок журнала, который не читается, ядро не
     /// запирает: он откладывается копией рядом, журнал начинается заново с
     /// пользовательским из базы, у установки новое имя. Порчу находит и проверка прошлого запуска
-    /// ([`Core::check_integrity`]): она оставляет метку, и это открытие
-    /// откладывает файл. Саму плановую проверку открытие не делает — её зовут
+    /// ([`Core::check_integrity`]): она оставляет метку, при которой открытие
+    /// возвращает `Unavailable`, сохраняя исходные файлы. Саму плановую проверку открытие не делает — её зовут
     /// после него. Ошибка — каталог уже открыт (`Unavailable`),
     /// журнал новее приложения или его файл не прочесть, база новее приложения, сбой
     /// среды при копии или миграции (место, права, блокировка: файлы не
@@ -91,7 +91,7 @@ impl Core {
     /// соединении только для чтения и замков ядра не берёт — остальные вызовы
     /// не ждут. Не очередь этого запуска или уже проверено — `NotDue`, файл не
     /// читается. Порча — `Damaged`: ядро работает дальше, а следующее открытие
-    /// откладывает базу и собирает её заново (метка рядом с файлом). Ошибка —
+    /// возвращает `Unavailable`, сохраняя исходные файлы (метка рядом с базой). Ошибка —
     /// проверка не смогла прочесть файл или записать метку; повторять её в
     /// этом запуске не нужно.
     pub fn check_integrity(&self) -> Result<IntegrityOutcome, CoreError> {
@@ -114,6 +114,15 @@ impl Core {
     fn open_at(dir: &Path) -> Result<Self, CoreError> {
         fs::create_dir_all(dir).map_err(|e| io_error("create data dir", &e))?;
         let lock = lock(dir)?;
+        match fs::symlink_metadata(dir.join(format!("{DATABASE}.damaged"))) {
+            Ok(_) => {
+                return Err(CoreError::unavailable(
+                    "Невозможно определить актуальные данные библиотеки. Доступные исходные файлы сохранены.",
+                ));
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(io_error("inspect database damage mark", &error)),
+        }
         let device = device(dir)?;
         let database = dir.join(DATABASE);
         let opened = Database::open(&database, IntegrityCheck::Scheduled)?;
