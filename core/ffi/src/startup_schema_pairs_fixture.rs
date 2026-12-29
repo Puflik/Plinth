@@ -17,7 +17,7 @@ use std::{
     time::Duration,
 };
 
-const CHOICE: &str = "Требуется выбрать копию для восстановления библиотеки.";
+const CHOICE: &str = "Невозможно определить актуальные данные библиотеки. Доступные исходные файлы сохранены.";
 fn id<T: EntityId>(last: u8) -> T {
     let mut bytes = [0; 16];
     bytes[15] = last;
