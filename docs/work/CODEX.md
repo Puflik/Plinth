@@ -34,6 +34,19 @@ README описывает выпущенную 0.2.3; текущую работ�
 
 ## Точка продолжения
 
+**30 декабря, после проверки на Android.** В `../Plinth-journal-ffi-expectations`
+опубликованы план `88affa9`, рабочий код `0074cf5` и отдельное
+[исправление для системной ссылки Android](https://github.com/Puflik/Plinth/commit/09b3496a13e7412a65fb8ccfdf906643fb6b32a5).
+Проверенный blob `session.rs` — `82adefaa3ebd151b1894e1472e112c4d27dc2c37`.
+Идёт независимое ревью Astra max обеих правок на сохранность данных
+и пяти противоречивых ожиданий выбора копии. Подробности в конце раздела
+[29 декабря](../decisions.md#2026-12-29). Локально 223/254 FFI, на
+API 35 прошли 28/28 запусков рабочего ядра. В GitHub Actions на `0074cf5`
+совпали все 254 исхода. Сверить также [сборку с исправлением пути](https://github.com/Puflik/Plinth/actions/runs/52606918247).
+Логи при наличии в `/tmp/plinth-equal-mark-eXZ6yJ4c/` (включая
+`android-final.log`, `ambiguous-ffi.txt`) и `/tmp/plinth-equal-code-sLy1FLp4/`.
+До слияния нужны оставшиеся исправления. Граф отстаёт.
+
 **29 декабря 2026 года, [исправление E46/M102](https://github.com/Puflik/Plinth/commit/f3fcd73189852fed553918f14e95bb8acacfdf55) опубликовано в рабочей ветке.**
 В `../Plinth-journal-ffi-expectations` от `4b79f7f` подготовлено назначение
 `6afed63`, реализован отказ при наличии `library.db.damaged` в `f3fcd73`.
