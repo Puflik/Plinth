@@ -268,8 +268,8 @@ fn android_core_directory(dir: &Path) -> Result<std::borrow::Cow<'_, Path>, Core
     Ok(std::borrow::Cow::Owned(Path::new("/data/data").join(package).join("files/core")))
 }
 
-// A narrow refusal, not a healthy-startup verdict: malformed/incomplete sources
-// still take the historical branch. No original SQLite/Journal handle is opened.
+// Refuse proven ambiguity without opening original SQLite/Journal handles.
+// Other malformed/incomplete sources still take the historical branch.
 fn refuse_equal_mark_conflict(dir: &Path) -> Result<(), CoreError> {
     use plinth_library::db::startup_probe::{ProbeError, SqliteFiles, probe_sqlite};
     use plinth_sync::journal::inspect::{InspectError, JournalInput, inspect_journal};
@@ -349,6 +349,19 @@ fn refuse_equal_mark_conflict(dir: &Path) -> Result<(), CoreError> {
     };
     let inspected =
         inspect_journal(JournalInput { snapshot: sources[4].bytes.as_deref(), tail: sources[5].bytes.as_deref() });
+    let sql_has_history = matches!(
+        &sql,
+        Some(Ok(probe)) if (1..=4).contains(&probe.schema_version) && probe.mark.is_some_and(|mark| mark.seq > 0)
+    );
+    let snapshot_inspected = if sql_has_history
+        && sources[4].bytes.is_some()
+        && matches!(inspected, Err(InspectError::Malformed | InspectError::Incomplete))
+    {
+        // Inspect only the captured snapshot; never repair or reread the tail.
+        Some(inspect_journal(JournalInput { snapshot: sources[4].bytes.as_deref(), tail: None }))
+    } else {
+        None
+    };
     validate_startup_capture(&directories, &sources)?;
     let sql = match sql {
         Some(Ok(probe)) => Some(probe),
@@ -370,6 +383,25 @@ fn refuse_equal_mark_conflict(dir: &Path) -> Result<(), CoreError> {
         }
         Err(InspectError::Malformed | InspectError::Incomplete) => None,
     };
+    let snapshot_complete = match snapshot_inspected {
+        Some(Ok(_)) => true,
+        Some(Err(InspectError::Unsupported)) => {
+            return Err(CoreError::storage("core: unsupported journal startup format"));
+        }
+        Some(Err(InspectError::ResourceLimit)) => {
+            return Err(CoreError::storage("core: journal startup probe resource limit"));
+        }
+        None | Some(Err(InspectError::Malformed | InspectError::Incomplete)) => false,
+    };
+    if sql_has_history
+        && (sources[4].bytes.is_none()
+            || snapshot_complete
+            || matches!((&sql, &inspected), (Some(sql), Some(inspected)) if sql.mark != Some(inspected.mark)))
+    {
+        return Err(CoreError::unavailable(
+            "Невозможно определить актуальные данные библиотеки. Доступные исходные файлы сохранены.",
+        ));
+    }
     if let (Some(mut sql), Some(mut inspected)) = (sql, inspected)
         && (1..=4).contains(&sql.schema_version)
         && sql.mark == Some(inspected.mark)
