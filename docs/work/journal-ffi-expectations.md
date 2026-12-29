@@ -1,5 +1,108 @@
 # journal-ffi-expectations — разведение 49 прежних FFI-сценариев
 
+## Следующее назначение: дополнительные отказы при потере журнала, 2026-12-30
+
+Этот этап заменяет прежние разрешения ниже только в описанном объёме; production сейчас не реализован. Начать исполнение можно после независимого Astra max ревью именно этого плана.
+
+- **Ветка/worktree:** `work/journal-ffi-expectations`, `/home/puflik/src/Plinth-journal-ffi-expectations`; **production-основа:** `09b3496a13e7412a65fb8ccfdf906643fb6b32a5`, **тестовая основа:** `99416be334b22d94ccbcc848e17393f000ec9d7e` (тот же production).
+- **Данные:** да, журнал/SQLite/CRDT; **исследователь:** `gpt-6-astra`, `max`; **планировщик, назначенный и фактический:** `gpt-6.1-sol`, `xhigh`; **исполнитель затем:** `gpt-6.1-sol`, `high`, достаточный для ограниченной правки существующего guard, без подагентов.
+- **Решение до кода:** `/home/puflik/src/Plinth/docs/work/journal-equal-review-20261230.md:47–86`, «Следующий ограниченный производственный этап — допуск до кода», Astra max; координатор отдельно фиксирует ревью этого назначения до старта Sol high. После реализации требуется независимое Astra max.
+
+### Цель, контекст и решение следующего этапа
+
+Добавить только ранние точные отказы при доказанной потере/расхождении журнала: 16 защищённых RED должны стать GREEN при неизменных остальных 238 исходах. Прочитать этот верхний план, решение Astra по указанному диапазону, `core/ffi/src/session.rs` (open/root-lock/M102 и `refuse_equal_mark_conflict`, сейчас строки 273–387), существующие `journal_input_{fixture,tests}.rs`, `journal_loss_{fixture,tests}.rs`, E08/healthy в `r9b_tests.rs`. Общий startup-guard, snapshot-corruption, M101/M110, recovery и UI требуют отдельных этапов.
+
+В существующем guard под root-lock, после M102, до device/обычного Database/Journal open и любых записей в исходники, использовать прежний безопасный захват и SQL-пробу. **Общая предпосылка каждого нового AMBIGUOUS:** успешная завершённая SQL-проба схемы 1–4, `mark = Some(...)`, `seq > 0`; значение/знак journal id значения не имеет. Пустая пользовательская проекция после удалений всё равно удовлетворяет предпосылке. Новая/пустая SQL без такой метки, повреждённая SQL и returned-only journal этим этапом не классифицируются. Прежний equal-mark отказ всех восьми доменов сохраняется.
+
+При этой предпосылке добавить ровно три основания для `CoreError::Unavailable` с единственным точным текстом **AMBIGUOUS:** `Невозможно определить актуальные данные библиотеки. Доступные исходные файлы сохранены.`
+
+| Дополнительное основание до обычного open | Действие |
+|---|---|
+| Snapshot физически отсутствует по безопасному захвату, независимо от tail; включая отсутствующий/пустой journal | Точный AMBIGUOUS; ничего отсутствующего не создавать. Ошибка чтения/тип/ссылка не являются отсутствием и сохраняют Storage. |
+| Полная инспекция имеющегося snapshot/tail успешна, но journal id либо seq отличается от SQL | Точный AMBIGUOUS при любом направлении отставания и любой видимой проекции, включая равную; утрата tail с валидным старым snapshot включена. |
+| Snapshot присутствует; полная инспекция даёт Incomplete **либо Malformed**; независимая инспекция тех же захваченных snapshot-байтов без tail успешна | Точный AMBIGUOUS, включая оборванный последний байт и повреждённый третий tail-кадр E08/r9b. Полный ошибочный журнал не объявлять Healthy и не чинить для сравнения. |
+
+Самостоятельный snapshot должен полностью проходить существующий `inspect_journal`, включая CRC/Yrs/зависимости/проекцию; заголовка или CRC недостаточно. Дополнительная инспекция использует только уже захваченные байты, без повторного чтения или изменения источников. Если snapshot сам Malformed/Incomplete, новая ветвь не применяется: прежние 16 snapshot-corruption конфликтов остаются отдельной подготовкой. Unsupported/ResourceLimit **в любой выполненной инспекции**, ошибки безопасного захвата/проверки/очистки сохраняют прежний типизированный Storage, приоритет этих ошибок не терять через AMBIGUOUS/legacy fallback. Не превращать ошибки в None/Healthy через `.ok()`/`unwrap_or_default`.
+
+### Инварианты и файлы следующего этапа
+
+Сохранить lock/busy и M102 до отказов, конечный бюджет и ограничение каждого захвата до чтения/выделения памяти, safe types/компоненты пути без следования ссылкам, WAL/SHM, проверку device, приватный scratch вне core и cleanup-контроль SQL-probe при любом его результате. Общую завершающую проверку источников выполнить после всех фактически выполненных инспекций и до решения. Access, Unsupported, ResourceLimit, metadata/read/copy/cleanup не превращать в отсутствие/legacy fallback. Не создавать snapshot/tail/device/SQL/mark/pending и не запускать обычный open для сравнения. Сохранить Android-only обработку точного системного alias и обычный filesDir-путь.
+
+Каждый из 16 целевых тестов обязан выполнить **два точных AMBIGUOUS**, после каждого — полную опись имён/путей/байтов, равную единственному исходному post-fault набору; не подменять её данными после первого запуска. Сохранить 23 equal-mark отказа, пять здоровых schema/WAL, независимый journal-oracle, все прежние предметные healthy/reopen, M102, M101/E45/M103/E49 и их действующие исходы. Валидный snapshot-only с совпадающими метками/проекцией не становится новой положительной гарантией. Запрещены auto-repair, выбор/смешивание копий, recovery без Core и M110/UI выбора.
+
+**Менять исполнителю только:** production-префикс `core/ffi/src/session.rs` до `#[cfg(test)] mod tests`, включая необходимые приватные helpers, и подраздел «Отчёт исполнителя следующего этапа» этого верхнего назначения. **Не трогать:** test-модуль session и все protected tests/helpers/подключения, нижние probe/inspect, API, зависимости, новые файлы, остальные документы и исторический остаток/65 E. Изготовитель corpus, сознательно открывающий отставшую SQL, не менять и не запускать на новом HEAD вместо закреплённой версии.
+
+**Защита:** весь `startup_schema_pairs_fixture.rs` от полного `99416be334b22d94ccbcc848e17393f000ec9d7e`; остальные 53 файла schema-группы — от `ea7638f5498d93cf0e8aafa2a1809a0d59fc40ec`. Прежние полные опоры из таблицы «Неизменные опоры и новая линия защиты» ниже остаются действующими: b91a1a80d6fe37ff834dd1aec26318769dfd0c6c (input), c250c368e8e6be75544724b3e69e335b44756aa4 (preflight/M110), 9971b103b6d0e15be826ec1bb10e4ed36ccc9487 (четыре нижних test-файла и подключения), f24c6718b608d4cecf4620048c09bb21d44f463a (loss), 7437714138ed6e57c2e07865bc9e42975494060c (E08), a9d09e08184bda13bef04e4adcd647166460fee8 (E44), 1a17fe534adcab06e4b2c8bf996ba8fcbd2fb514 (E46), f4e66e2921fd8bfba4f0539037efc1ae2cc565ee (lib.rs), test-модули session от 16bde1f4c8a0520c0104b786b6aab47cd089cfb1 и api/online_api от 51232b2aba623c8764317d7ffc46aacfb4c11e38. Исторические ea7638f/63165e6 не переписаны. Никаких изменений/игнорирования/подавления/ослабления защищённых тестов.
+
+### Тесты, baseline и проверки следующего этапа
+
+Отдельные действующие regression tests уже написаны в защищённых source-файлах, перечисленных выше; новых искусственных тестов/опор не требуется по допуску Astra. Планировщик проверил свежий runtime на том же production после пяти текстов: **254 имени = 228 PASS/26 runtime FAIL/0 ignored**, exit 101, `/tmp/plinth-loss-plan-sol-B7Zmf42v/after.log`; сверка всех имён и всех 16 исходных RED — `compare.log`, `actual-ffi.txt`. Это выполненный baseline, не прогноз. Ожидается **244/10**, ровно следующие 16 FAILED → ok; это прогноз до реализации:
+
+<!-- loss-target16-begin -->
+```text
+journal_input_tests::empty_projection_after_deletions_with_lost_tail_preserves_all_inputs_twice
+journal_input_tests::empty_projection_after_deletions_with_missing_journal_preserves_all_inputs_twice
+journal_input_tests::missing_last_tail_byte_preserves_latest_projection_and_all_inputs_twice
+journal_input_tests::missing_whole_last_frame_preserves_latest_projection_and_all_inputs_twice
+journal_loss_tests::empty_replacement_journal_refuses_and_stays_empty_twice
+journal_loss_tests::lagging_sqlite_with_deletions_in_newer_snapshot_refuses_and_preserves_inputs_twice
+journal_loss_tests::lagging_sqlite_with_deletions_in_newer_tail_refuses_and_preserves_inputs_twice
+journal_loss_tests::lagging_sqlite_with_new_operations_refuses_and_preserves_both_versions_twice
+journal_loss_tests::missing_compacted_snapshot_refuses_and_preserves_all_inputs_twice
+journal_loss_tests::missing_journal_after_deletions_refuses_and_preserves_latest_sql_twice
+journal_loss_tests::missing_journal_directory_refuses_and_preserves_latest_sql_inputs_twice
+journal_loss_tests::missing_newer_tail_above_old_snapshot_refuses_and_preserves_latest_sql_twice
+journal_loss_tests::missing_only_tail_refuses_without_creating_a_snapshot_or_tail_twice
+journal_loss_tests::missing_snapshot_with_newer_tail_refuses_and_preserves_all_inputs_twice
+journal_loss_tests::missing_tail_after_deletions_refuses_and_preserves_latest_sql_twice
+r9b_tests::damaged_third_tail_frame_with_snapshot_blocker_preserves_all_four_likes_twice
+```
+<!-- loss-target16-end -->
+
+Из `core/`, `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`: до кода выполнить новый `cargo +1.98.1 test --offline --locked -p plinth-ffi --lib -- --test-threads=1` в before.log; после — ту же команду в after.log. Оба полных прогона ожидаемо exit 101 из-за прежних RED; записать реальные exit. Адресно выполнить все 16 с `--exact --test-threads=1 --nocapture` (обе описи и AMBIGUOUS), `startup_schema_pairs_tests::`, прежние предметные healthy и equal-mark/M102/lock/опоры. Scoped `cargo +1.98.1 fmt -p plinth-ffi -- --check`, строгий `cargo +1.98.1 clippy --offline --locked -p plinth-ffi --all-targets -- -D warnings`, все полные защиты и `git diff --check` обязательны. Новые рабочие логи сохранить до ревью, текущие временные пути не требуются для воспроизведения: 16 имён и все критерии записаны здесь.
+
+Поимённую сверку выполнить этим скриптом, передав before.log/after.log (из `core/`):
+
+```python
+import re, sys
+from pathlib import Path
+text = Path("../docs/work/journal-ffi-expectations.md").read_text()
+block = text.split("<!-- loss-target16-begin -->", 1)[1].split("<!-- loss-target16-end -->", 1)[0]
+targets = set(block.split("```text\n", 1)[1].split("```", 1)[0].splitlines())
+assert len(targets) == 16
+
+def outcomes(path):
+    pairs = re.findall(r"^test (\S+) \.\.\. (ok|FAILED|ignored)$", Path(path).read_text(), re.M)
+    assert len(pairs) == len(dict(pairs)) == 254
+    return dict(pairs)
+
+before, after = map(outcomes, sys.argv[1:3])
+assert set(before) == set(after)
+assert list(before.values()).count("ok") == 228
+assert list(before.values()).count("FAILED") == 26
+assert list(after.values()).count("ok") == 244
+assert list(after.values()).count("FAILED") == 10
+assert {name for name in before if before[name] != after[name]} == targets
+assert all(before[name] == "FAILED" and after[name] == "ok" for name in targets)
+print("254 names; exact 16 FAILED -> ok; other 238 outcomes unchanged")
+```
+
+Координатор отдельно запускает независимый Linux-клиент destructive-входов на отдельных копиях и Android runtime нового кода на обычном filesDir-пути. Сборка APK не заменяет runtime; исполнитель фиксирует, что именно проверил координатор, не выдаёт прогноз за проверку. Остаточные 10 RED запрещают merge/release, даже при точном ожидаемом переходе; полного исправления потери данных этот узкий отказ не заявляет.
+
+### Готово и остановки следующего этапа
+
+Готово: ровно 16 целевых переходов, остальные 238 неизменны, обе попытки и описи проходят, scoped fmt/Clippy и защиты зелёные; независимые клиенты и итоговое Astra max за координатором. При новом RED/ином переходе — стоп с разбором, не корректировать прежние ожидания. При сомнении/необходимости иных файлов — вопрос в отчёте; после неожиданного падения одна попытка исправления, при повторе стоп/отчёт/локальный коммит. Работать только в назначенных ветке/worktree, commit через `git commit --only -F`; без push/main/merge/rebase/release, публикацию выполняет координатор.
+
+### Отчёт планировщика следующего этапа
+
+Фактически `gpt-6.1-sol`, `xhigh`; production не менялся. Сверены точные 16 имён `/tmp/plinth-dec30-review-wFbLIm1c/target16.txt`; прогноз `/tmp/plinth-dec30-review-wFbLIm1c/loss-expected.txt` равен baseline с единственными 16 переходами к 244/10. Защита, исходный тестовый RED и подробные результаты коррекции ниже; все исторические назначения/65 E сохранены. До Sol high требуется Astra max этого плана; после кода — отдельное Astra max. Граф отстаёт; обновление, независимые клиенты, CI и push остаются координатору.
+
+Второй коммит меняет только этот документ: новая защита fixture побайтово совпадает с `99416be334b22d94ccbcc848e17393f000ec9d7e`; остальные опоры и полный исторический остаток повторно проверены (`protection-final.log`). Встроенный скрипт сверки исполнился на текущем runtime и **прогнозном файле**, не на новом production (`next-plan-check.log`); имена в плане побайтово совпали с утверждёнными 16. Scope diff и `git diff --check` чисты; новых сборок/Clippy/workspace/клиентских runtime для этого docs-only этапа не запускалось. Независимые Linux/Android выполняет координатор; 26 фактических RED остаются, merge/release запрещены.
+
+### Отчёт исполнителя следующего этапа
+
+_Не начат; исполнитель записывает фактические модель/effort, SHA, команды/exit/логи и ограничения только здесь._
+
 ## Отдельное назначение: пять точных AMBIGUOUS, 2026-12-30
 
 - **Ветка/worktree:** `work/journal-ffi-expectations`, `/home/puflik/src/Plinth-journal-ffi-expectations`; **основа:** `09b3496a13e7412a65fb8ccfdf906643fb6b32a5`.
@@ -23,6 +126,8 @@
 ### Отчёт планировщика
 
 Фактически `gpt-6.1-sol`, `xhigh`. Исходный HEAD и `dec30-sha` равны полному SHA основы; в свежем before у каждой из пяти ошибок обе попытки дали именно AMBIGUOUS вместо ошибочного CHOICE, других ошибок этих пяти нет. Свежий полный after: **228 PASS/26 FAIL/0 ignored**, exit 101, 72.71s; `/tmp/plinth-loss-plan-sol-B7Zmf42v/compare.log` подтвердил ровно пять разрешённых переходов и неизменность остальных 249 исходов, все 254 имени совпали с `expected-ffi.txt`. Адресный schema-прогон — **11/0**, exit 0: обе попытки пяти строгих отказов и обе полные описи проходят, пять здоровых пар и независимый journal-oracle проходят. Scoped fmt exit 0; строка после замены имеет 111 символов, переноса rustfmt не понадобилось. `protection.log` подтверждает все прежние опоры, test-модули session/online_api, нижние подключения, исторический суффикс и 65 E; единственное отличие fixture от ea7638f — разрешённый литерал. Первый скрипт опор ошибся расположением нижних подключений; одна корректировка только проверочного скрипта дала exit 0, исходники при этом не менялись. Проверка 16 будущих целей подтвердила все текущие RED и прогноз только их переходов к **244/10**, без исполнения production. Логи и проверочные скрипты — `/tmp/plinth-loss-plan-sol-B7Zmf42v/`. Граф запрошен координатором в основном клоне и отстаёт; обновление здесь не выполняется. Два локальных коммита: первый — это назначение и литерал; второй закрепит фактический полный SHA только fixture и самодостаточный следующий production-план, без production сейчас; push/merge/release выполняет только координатор.
+
+**Новая полная опора только fixture:** `99416be334b22d94ccbcc848e17393f000ec9d7e` — весь `core/ffi/src/startup_schema_pairs_fixture.rs` после единственной замены литерала. Первый коммит содержит ровно назначение и этот fixture; diff fixture от этой опоры пуст. Исторический `ea7638f5498d93cf0e8aafa2a1809a0d59fc40ec` сохраняется: только fixture теперь защищён новым SHA, остальные 53 файла прежней schema/corpus/изготовитель-группы и все другие опоры остаются на прежних полных SHA. Этот docs-only коммит фиксирует фактический SHA без самоссылки и не даёт следующему исполнителю права менять тесты.
 
 ## Узкое назначение: системный Android-префикс, 2026-12-29
 
