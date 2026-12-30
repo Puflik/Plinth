@@ -1019,4 +1019,92 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn explicit_device_renewal_writes_a_whole_new_uuid() {
+        use crate::r1_4_tests::{Projection, assert_reopens, complete_with_device, seed_neighbors};
+        for seeded in [false, true] {
+            let dir = Scratch::new();
+            let core = Core::open(dir.path()).unwrap();
+            core.like(TrackId::new()).unwrap();
+            let expected = if seeded { seed_neighbors(&core) } else { Projection::read(&core) };
+            drop(core);
+            let before = fs::read_to_string(dir.0.join(DEVICE)).unwrap();
+            let old = before.trim().parse().unwrap();
+            let renewed = super::renew_device(&dir.0).unwrap();
+            let after = fs::read_to_string(dir.0.join(DEVICE)).unwrap();
+            assert_ne!(after, before);
+            assert!(after.trim().parse::<plinth_types::DeviceId>().is_ok(), "{after:?}");
+            assert_eq!(after.trim().parse::<plinth_types::DeviceId>().unwrap(), renewed);
+            assert!(!dir.0.join(format!("{DEVICE}.tmp")).exists());
+            // Renewal was on a healthy closed installation; finish its separate H explicitly.
+            let mut journal = plinth_sync::journal::Journal::open(&dir.0.join(super::JOURNAL), old).unwrap();
+            journal.compact().unwrap();
+            drop(journal);
+            let path = dir.0.join(super::JOURNAL).join("snapshot");
+            let mut bytes = fs::read(&path).unwrap();
+            let last = bytes.len() - 1;
+            bytes[last] ^= 0xff;
+            fs::write(path, bytes).unwrap();
+            assert!(complete_with_device(&dir, old, renewed) > 0);
+            assert_reopens(&dir, &expected);
+        }
+    }
+    #[test]
+    fn explicit_pending_writer_places_mark_beside_device() {
+        use crate::r1_4_tests::{Projection, assert_reopens, ordinary, seed_neighbors};
+        for seeded in [false, true] {
+            let dir = Scratch::new();
+            let core = Core::open(dir.path()).unwrap();
+            core.like(TrackId::new()).unwrap();
+            let expected = if seeded { seed_neighbors(&core) } else { Projection::read(&core) };
+            drop(core);
+            for _ in 0..2 {
+                super::mark_restore_pending(&dir.0);
+                assert_eq!(fs::read(dir.0.join(super::RESTORE_PENDING)).unwrap(), b"1");
+                assert!(!dir.0.join(format!("{}.tmp", super::RESTORE_PENDING)).exists());
+                assert!(
+                    !fs::read_dir(dir.0.join(super::JOURNAL)).unwrap().any(|e| e
+                        .unwrap()
+                        .file_name()
+                        .to_string_lossy()
+                        .contains("pending"))
+                );
+                let core = Core::open(dir.path()).unwrap();
+                ordinary(&core);
+                assert!(core.restore_pending().unwrap());
+                expected.assert_on(&core);
+            }
+            assert_reopens(&dir, &expected);
+        }
+    }
+    #[test]
+    fn pending_writer_failure_keeps_an_open_core_readable() {
+        use crate::r1_4_tests::{InputInventory, Projection, assert_reopens, ordinary, seed_neighbors};
+        for seeded in [false, true] {
+            let dir = Scratch::new();
+            let track = TrackId::new();
+            let core = Core::open(dir.path()).unwrap();
+            core.like(track).unwrap();
+            ordinary(&core);
+            let expected = if seeded { seed_neighbors(&core) } else { Projection::read(&core) };
+            let blocker = dir.0.join(super::RESTORE_PENDING);
+            fs::create_dir(&blocker).unwrap();
+            fs::create_dir(blocker.join("empty")).unwrap();
+            fs::write(blocker.join("kept"), b"blocker").unwrap();
+            let inventory = InputInventory::capture(&blocker).unwrap();
+            for _ in 0..2 {
+                super::mark_restore_pending(&dir.0);
+                assert!(!core.restore_pending().unwrap());
+                assert!(core.user_data(track).unwrap().liked);
+                expected.assert_on(&core);
+                ordinary(&core);
+                assert_eq!(InputInventory::capture(&blocker).unwrap(), inventory);
+                assert!(!dir.0.join(format!("{}.tmp", super::RESTORE_PENDING)).exists());
+            }
+            drop(core);
+            assert_reopens(&dir, &expected);
+            assert_eq!(InputInventory::capture(&blocker).unwrap(), inventory);
+        }
+    }
 }

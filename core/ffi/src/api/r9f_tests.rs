@@ -170,3 +170,159 @@ fn a_mark_that_cannot_be_written_does_not_stop_the_core() {
     assert!(core.startup_report().unwrap().journal_started_over);
     assert!(!core.restore_pending().unwrap());
 }
+
+use crate::r1_4_tests::{
+    Projection, assert_mirror, assert_reopens, complete_start_over, ordinary, save_mirror, seed_or_read,
+};
+
+use crate::r1_4_tests::explicit_pending;
+use std::path::PathBuf;
+fn duplicate(file: &MirrorFile) -> MirrorFile {
+    MirrorFile { name: file.name.clone(), content: file.content.clone() }
+}
+
+#[test]
+fn explicit_pending_survives_reopen_until_a_real_restore() {
+    for seeded in [false, true] {
+        let source = Scratch::new();
+        let track = TrackId::new();
+        let (copy, source_view) = {
+            let core = Core::open(source.path()).unwrap();
+            core.like(track).unwrap();
+            (core.mirror_copy().unwrap(), Projection::read(&core))
+        };
+        let saved = save_mirror(&source, "copy", &copy.name, &copy.content);
+        let dir = Scratch::new();
+        let before = seed_or_read(&dir, seeded);
+        explicit_pending(&dir);
+        let core = Core::open(dir.path()).unwrap();
+        ordinary(&core);
+        before.assert_on(&core);
+        assert!(core.restore_pending().unwrap());
+        drop(core);
+        let again = Core::open(dir.path()).unwrap();
+        ordinary(&again);
+        before.assert_on(&again);
+        assert!(!again.startup_report().unwrap().journal_started_over, "второй запуск обычный");
+        assert!(again.restore_pending().unwrap(), "пометка пережила перезапуск");
+        let restored = again.restore_mirror(vec![duplicate(&copy)]).unwrap();
+        assert_eq!(restored.merged, 1);
+        assert!(again.user_data(track).unwrap().liked);
+        assert!(!again.restore_pending().unwrap(), "данные вернулись — напоминать не о чем");
+        let expected = before.plus(&source_view);
+        expected.assert_on(&again);
+        assert_eq!(again.restore_mirror(vec![duplicate(&copy)]).unwrap().merged, 0);
+        expected.assert_on(&again);
+        drop(again);
+        assert!(!Core::open(dir.path()).unwrap().restore_pending().unwrap(), "и после перезапуска");
+        assert_reopens(&dir, &expected);
+        assert_mirror(&saved, &copy.name, &copy.content);
+    }
+}
+#[test]
+fn completed_start_over_from_nonempty_sql_has_no_pending_mark() {
+    for seeded in [false, true] {
+        let dir = Scratch::new();
+        let track = TrackId::new();
+        Core::open(dir.path()).unwrap().like(track).unwrap();
+        let expected = seed_or_read(&dir, seeded);
+        compact(&dir);
+        damage(&dir);
+        assert!(complete_start_over(&dir) > 0);
+        for _ in 0..2 {
+            let core = Core::open(dir.path()).unwrap();
+            ordinary(&core);
+            assert!(!core.restore_pending().unwrap());
+            assert!(core.user_data(track).unwrap().liked);
+            expected.assert_on(&core);
+            core.like(track).unwrap();
+            expected.assert_on(&core);
+        }
+        assert_reopens(&dir, &expected);
+    }
+}
+fn pending_with_copy(seeded: bool) -> (Scratch, MirrorFile, Projection, PathBuf) {
+    let source = Scratch::new();
+    let copy = {
+        let core = Core::open(source.path()).unwrap();
+        core.like(TrackId::new()).unwrap();
+        core.mirror_copy().unwrap()
+    };
+    let dir = Scratch::new();
+    let expected = seed_or_read(&dir, seeded);
+    let saved = save_mirror(&dir, "copy", &copy.name, &copy.content);
+    explicit_pending(&dir);
+    (dir, copy, expected, saved)
+}
+#[test]
+fn explicit_pending_survives_inspection_empty_restore_and_junk() {
+    for seeded in [false, true] {
+        let (dir, copy, expected, saved) = pending_with_copy(seeded);
+        let core = Core::open(dir.path()).unwrap();
+        ordinary(&core);
+        expected.assert_on(&core);
+        for _ in 0..2 {
+            let found = core.inspect_mirror(vec![duplicate(&copy)]).unwrap();
+            expected.assert_on(&core);
+            assert!(core.restore_pending().unwrap());
+            let nothing = core.restore_mirror(Vec::new()).unwrap();
+            expected.assert_on(&core);
+            assert!(core.restore_pending().unwrap());
+            let junk =
+                core.restore_mirror(vec![MirrorFile { name: "notes.txt".into(), content: b"hello".to_vec() }]).unwrap();
+            assert!(found.news);
+            assert_eq!((nothing.merged, junk.merged, junk.unreadable), (0, 0, 1));
+            assert!(core.restore_pending().unwrap());
+            expected.assert_on(&core);
+            assert_mirror(&saved, &copy.name, &copy.content);
+        }
+        drop(core);
+        assert_reopens(&dir, &expected);
+        assert!(Core::open(dir.path()).unwrap().restore_pending().unwrap());
+        assert_mirror(&saved, &copy.name, &copy.content);
+    }
+}
+#[test]
+fn explicit_pending_dismissal_is_repeatable_and_survives_reopen() {
+    for seeded in [false, true] {
+        let (dir, copy, expected, saved) = pending_with_copy(seeded);
+        let core = Core::open(dir.path()).unwrap();
+        ordinary(&core);
+        assert!(core.restore_pending().unwrap());
+        core.dismiss_restore_pending().unwrap();
+        expected.assert_on(&core);
+        core.dismiss_restore_pending().unwrap();
+        assert!(!core.restore_pending().unwrap());
+        expected.assert_on(&core);
+        drop(core);
+        let core = Core::open(dir.path()).unwrap();
+        ordinary(&core);
+        assert!(!core.restore_pending().unwrap(), "и после перезапуска");
+        core.dismiss_restore_pending().unwrap();
+        expected.assert_on(&core);
+        drop(core);
+        assert_reopens(&dir, &expected);
+        assert_mirror(&saved, &copy.name, &copy.content);
+    }
+}
+#[test]
+fn explicit_pending_stays_beside_device_outside_the_journal() {
+    for seeded in [false, true] {
+        let (dir, copy, expected, saved) = pending_with_copy(seeded);
+        let core = Core::open(dir.path()).unwrap();
+        ordinary(&core);
+        assert!(core.restore_pending().unwrap());
+        assert!(dir.0.join(MARK).is_file());
+        assert_eq!(fs::read(dir.0.join(MARK)).unwrap(), b"1");
+        let inside: Vec<String> = fs::read_dir(dir.0.join(JOURNAL))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n.contains("pending"))
+            .collect();
+        assert!(inside.is_empty(), "{inside:?}");
+        expected.assert_on(&core);
+        drop(core);
+        assert_reopens(&dir, &expected);
+        assert_mirror(&saved, &copy.name, &copy.content);
+    }
+}
