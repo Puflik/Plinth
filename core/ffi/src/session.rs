@@ -67,9 +67,9 @@ impl Core {
     /// Испорченная база, как и база, на которой не прошла миграция,
     /// откладывается в сторону и создаётся заново, отставшая от журнала —
     /// пересобирается из него; что из этого было, говорит
-    /// [`Core::startup_report`]. Снимок журнала, который не читается, ядро не
-    /// запирает: он откладывается копией рядом, журнал начинается заново с
-    /// пользовательским из базы, у установки новое имя. Порчу находит и проверка прошлого запуска
+    /// [`Core::startup_report`]. Повреждённый или неполный существующий снимок
+    /// журнала при неуспешной проверке полного журнала останавливает открытие
+    /// с `Unavailable`, сохраняя исходные файлы. Порчу находит и проверка прошлого запуска
     /// ([`Core::check_integrity`]): она оставляет метку, при которой открытие
     /// возвращает `Unavailable`, сохраняя исходные файлы. Саму плановую проверку открытие не делает — её зовут
     /// после него. Ошибка — каталог уже открыт (`Unavailable`),
@@ -269,7 +269,7 @@ fn android_core_directory(dir: &Path) -> Result<std::borrow::Cow<'_, Path>, Core
 }
 
 // Refuse proven ambiguity without opening original SQLite/Journal handles.
-// Other malformed/incomplete sources still take the historical branch.
+// A proven malformed/incomplete snapshot also refuses without changing inputs.
 fn refuse_equal_mark_conflict(dir: &Path) -> Result<(), CoreError> {
     use plinth_library::db::startup_probe::{ProbeError, SqliteFiles, probe_sqlite};
     use plinth_sync::journal::inspect::{InspectError, JournalInput, inspect_journal};
@@ -354,15 +354,13 @@ fn refuse_equal_mark_conflict(dir: &Path) -> Result<(), CoreError> {
         &sql,
         Some(Ok(probe)) if (1..=4).contains(&probe.schema_version) && probe.mark.is_some_and(|mark| mark.seq > 0)
     );
-    let snapshot_inspected = if sql_has_history
-        && sources[4].bytes.is_some()
-        && matches!(inspected, Err(InspectError::Malformed | InspectError::Incomplete))
-    {
-        // Inspect only the captured snapshot; never repair or reread the tail.
-        Some(inspect_journal(JournalInput { snapshot: sources[4].bytes.as_deref(), tail: None }))
-    } else {
-        None
-    };
+    let snapshot_inspected =
+        if sources[4].bytes.is_some() && matches!(inspected, Err(InspectError::Malformed | InspectError::Incomplete)) {
+            // Inspect only the captured snapshot; never repair or reread the tail.
+            Some(inspect_journal(JournalInput { snapshot: sources[4].bytes.as_deref(), tail: None }))
+        } else {
+            None
+        };
     validate_startup_capture(&directories, &sources)?;
     let sql = match sql {
         Some(Ok(probe)) => Some(probe),
@@ -392,7 +390,12 @@ fn refuse_equal_mark_conflict(dir: &Path) -> Result<(), CoreError> {
         Some(Err(InspectError::ResourceLimit)) => {
             return Err(CoreError::storage("core: journal startup probe resource limit"));
         }
-        None | Some(Err(InspectError::Malformed | InspectError::Incomplete)) => false,
+        Some(Err(InspectError::Malformed | InspectError::Incomplete)) => {
+            return Err(CoreError::unavailable(
+                "Невозможно определить актуальные данные библиотеки. Доступные исходные файлы сохранены.",
+            ));
+        }
+        None => false,
     };
     if sql_missing_or_damaged
         && sources[3].bytes.is_some()

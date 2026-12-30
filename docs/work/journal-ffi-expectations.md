@@ -17,7 +17,12 @@
 
 ### Отчёт Sol по отказу на повреждённый снимок
 
-_Исполнитель заполняет по ходу._
+- Фактические модель/effort: `gpt-6.1-sol`, `high`; production-исполнитель. Основа `95668888dc9a0f54a3fe141506f77eacc17786e2`; допуск Astra max и baseline 249/22 переданы координатором.
+- В `refuse_equal_mark_conflict` дополнительный snapshot-only inspect использует только capture и сохраняет условие полного Malformed/Incomplete; зависимость от SQL history снята. Malformed/Incomplete существующего snapshot возвращает точный A после capture validation и типизированных SQL/journal отказов. Missing/Ok snapshot сохраняют прежние ветви; документация `Core::open` уточнена.
+- Полная FFI: `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS=2 cargo +1.98.1 test --locked --offline -p plinth-ffi --lib -- --test-threads=1` из `core`, exit 101, 97.81s runtime, **270 PASS / 1 FAIL / 0 ignored**. Единственный прежний FAIL — M110; все 271 поимённых исхода совпали с `/tmp/plinth-journal-damage-2N98Spl9/code.txt`. От baseline 249/22 ровно 21 FAILED → ok: 16 новых A и пять прежних повреждений snapshot, остальные 250 исходов сохранены. Лог `/tmp/plinth-journal-damage-sol-ffi.log`, сверка `/tmp/plinth-journal-damage-sol-comparison.json`.
+- Workspace `cargo +1.98.1 fmt --all -- --check` и `cargo +1.98.1 clippy --workspace --all-targets --locked -- -D warnings` с теми же тремя env: exit 0; Clippy 16.68s, `/tmp/plinth-journal-damage-sol-clippy.log`. `git diff --check` PASS. После первоначального fmt blob session `ab71ba643483acfab1606cc189ac7ae03febc980`; production после проверок не менялся.
+- Защита PASS: три полных тестовых файла и весь cfg(test) session побайтово на `426bbc4ad2579a73fbf757bfa5b9c133293163b2`, SHA256 test-модуля `31210dd6800af6306f0f38abc7cd90ba0c57236012fa2a9a224274b04da19f14`; все 11 исторических SHA-групп и подключения прежние. Исторический остаток задания и все E сохранены. Доказательства `/tmp/plinth-journal-damage-sol-protection.json`, `/tmp/plinth-journal-damage-sol-historical.json`.
+- Только production session и этот верхний отчёт; временные Kotlin-каталоги не изменялись. Android/Linux/CI и push выполняет координатор; независимое Astra max ревью ещё требуется. Граф отстаёт. Production-коррекций после первой реализации не потребовалось; исправлены только путь начального edit-скрипта и проверочная формула отчёта, ранняя сверка лога повторена после завершения FFI. Локальный коммит ниже по Git; слияние, rebase и release не выполнялись.
 
 ## Новое назначение: исправить H/P и завершить 16 A, 2026-12-30
 
