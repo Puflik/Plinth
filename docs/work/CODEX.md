@@ -34,6 +34,18 @@ README описывает выпущенную 0.2.3; текущую работ�
 
 ## Точка продолжения
 
+**30 декабря, чтение из каталога Android.** Ветка
+`work/journal-returned-capture`, ворктри `../Plinth-journal-returned-capture`,
+база 0fb347e, [план](https://github.com/Puflik/Plinth/commit/c7b06652ecab7faf03ad9f0e11a751efb28166a3)
+и [15 защищённых тестов](https://github.com/Puflik/Plinth/commit/8c5e1a888373bc1d37bbbcf18f41190bdd29694c).
+[Допуск Astra](journal-capture-pre-20261230.md#L30) ограничен чтением
+до открытия библиотеки. Нужна реализация с закреплёнными каталогами,
+повторной описью и проверкой содержимого, затем ревью фактического кода.
+Временная Android-проба на API 35 подтвердила доступность операций
+с дескрипторами. Её исходники и лог при наличии в
+`/tmp/plinth-capture-lJ07PrJD/pathcheck/`. Эта проба не вызывает Plinth.
+Разрешения на автоматическое восстановление или запись по-прежнему нет.
+
 **30 декабря, чистый предпросмотр.** В `../Plinth-journal-returned-preview`
 на ветке `work/journal-returned-preview` реализован [ReturnedJournalPreview](https://github.com/Puflik/Plinth/commit/0fb347e3e3b387187400167489a2307fae04f43e).
 [Astra приняла код](journal-preview-post-20261230.md#L12).
