@@ -22,6 +22,8 @@ mod journal_loss_tests;
 mod logging;
 mod panic;
 #[cfg(test)]
+mod plnm_preview_tests;
+#[cfg(test)]
 mod r1_12_tests;
 #[cfg(test)]
 mod r1_4_tests;
