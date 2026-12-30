@@ -34,6 +34,23 @@ README описывает выпущенную 0.2.3; текущую работ�
 
 ## Точка продолжения
 
+**30 декабря, чистый предпросмотр.** В `../Plinth-journal-returned-preview`
+на ветке `work/journal-returned-preview` реализован [ReturnedJournalPreview](https://github.com/Puflik/Plinth/commit/0fb347e3e3b387187400167489a2307fae04f43e).
+Нужно независимое Astra max ревью `ee4fd53..0fb347e` и сверка CI.
+Опора [8c7da55](https://github.com/Puflik/Plinth/commit/8c7da55b0e7249afa4aec319178ad74327a8a59a),
+[допуск](journal-preview-pre-20261230.md). Локально 20/20 новых тестов,
+290/291 FFI. Пять синтетических журналов проверены отдельным клиентом,
+включая 45 повторных проверок. Созданы Kotlin-биндинги на Linux.
+Логи `/tmp/plinth-preview-{targeted,full}.log`, независимый клиент
+и Kotlin при наличии в `/tmp/plinth-preview-check-zgWUMsGD/`. Для cargo
+из `core` используется общий `CARGO_TARGET_DIR=/home/puflik/src/Plinth-journal-ffi-expectations/core/target`,
+без параллельной сборки в родительской ветке.
+
+Далее [границы захвата и подтверждения](journal-m110-design-20261230.md#L188).
+Проверять предложение и получать bytes с диска нужно раздельно.
+Предпросмотр не создаёт рабочую библиотеку. До согласованной активации
+и восстановления Android прежние E49/M110 и поведение запуска сохранены.
+
 **30 декабря, копия после переустановки.** Ветка
 `work/journal-returned-preview`, ворктри `../Plinth-journal-returned-preview`
 от `125dfadb6e6847739160934105bef926d1580dc4`. Первый шаг определён
