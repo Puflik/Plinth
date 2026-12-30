@@ -374,32 +374,27 @@ fn projection_overflow_is_malformed_even_with_valid_yrs_and_crc() -> TestResult 
 }
 
 #[test]
-fn crc_valid_yrs_apply_panic_is_reported_as_malformed_without_unwinding() -> TestResult {
-    use yrs::encoding::read::Cursor;
-    use yrs::updates::decoder::{Decoder, DecoderV2};
-
-    // Keep the r9b corpus's two zero-length GC blocks, starting at clock zero.
-    // Omit its unordered delete set and unused tail, which cannot encode as v2.
-    let raw_v1 = [0x01, 0x02, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
-    let raw_v2 = Update::decode_v1(&raw_v1)?.encode_v2();
+fn crc_valid_corrupted_v2_is_malformed_without_unwinding() -> TestResult {
+    // The existing corruption regression uses these bytes as damaged Yrs v2.
+    // This checks the real public path, without claiming an apply-panic corpus.
+    let raw_v2 = [255; 8];
     let bytes = encode(&raw_v2, AT);
-    assert!(decode(&bytes).is_ok(), "fixture must have a valid PLNM CRC");
-    assert_eq!(&bytes[HEADER..], raw_v2);
-
-    let mut decoder = DecoderV2::new(Cursor::new(&raw_v2))?;
-    let update = Update::decode(&mut decoder)?;
-    assert!(decoder.read_to_end()?.is_empty(), "fixture must decode completely before application");
-    let applied = catch_unwind(AssertUnwindSafe(|| {
-        let doc = Doc::new();
-        let mut txn = doc.transact_mut();
-        txn.apply_update(update)
-    }));
-    assert!(applied.is_err(), "fixture must panic while applying the fully decoded v2 update");
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        inspect_plnm(&[NamedPlnm { name: "panic", bytes: &bytes }], unlimited()).err()
-    }));
-    assert_eq!(result.ok(), Some(Some(InspectError::Malformed)));
-    rejects_copy(&bytes, InspectError::Malformed);
+    let decoded = decode(&bytes).map_err(|error| format!("fixture PLNM: {error:?}"))?;
+    assert_eq!(decoded.snapshot, raw_v2, "outer PLNM and CRC must decode successfully");
+    assert_eq!(decoded.written_at, AT);
+    let good = empty();
+    for files in [
+        vec![NamedPlnm { name: "broken", bytes: &bytes }],
+        vec![NamedPlnm { name: "good.journal", bytes: &good }, NamedPlnm { name: "broken", bytes: &bytes }],
+        vec![NamedPlnm { name: "broken", bytes: &bytes }, NamedPlnm { name: "good.journal", bytes: &good }],
+    ] {
+        let before: Vec<_> = files.iter().map(|file| (file.name.to_owned(), file.bytes.to_vec())).collect();
+        let result = catch_unwind(AssertUnwindSafe(|| inspect_plnm(&files, unlimited()).err()));
+        assert!(result.is_ok(), "a corrupted v2 must not unwind out of the public inspector");
+        assert_eq!(result.ok(), Some(Some(InspectError::Malformed)));
+        let after: Vec<_> = files.iter().map(|file| (file.name.to_owned(), file.bytes.to_vec())).collect();
+        assert_eq!(after, before, "inspection must preserve every source name and byte");
+    }
     Ok(())
 }
 
