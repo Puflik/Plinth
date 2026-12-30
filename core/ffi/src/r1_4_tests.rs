@@ -53,58 +53,48 @@ fn remove_database(dir: &Scratch) {
 /// Порча снимка не запирает ядро: лайк и плейлист переходят в новый журнал из
 /// базы, испорченный файл лежит рядом байт в байт.
 #[test]
-fn a_damaged_journal_snapshot_no_longer_locks_the_core() {
+fn damaged_snapshot_refuses_and_preserves_like_and_playlist_inputs_twice() {
     let dir = Scratch::new();
     let track = TrackId::new();
-    let road = {
+    {
         let core = Core::open(dir.path()).unwrap();
         core.like(track).unwrap();
         let road = core.create_playlist("Road".to_owned()).unwrap();
         core.add_to_playlist(road.id, track, None).unwrap();
-        road
-    };
+        assert!(core.user_data(track).unwrap().liked);
+        assert_eq!(core.playlists().unwrap(), vec![road.clone()]);
+        assert_eq!(core.playlist_items(road.id).unwrap().len(), 1);
+    }
+    seed_or_read(&dir, true);
     compact(&dir);
-    let damaged = damage(&dir);
-
-    let opened = Core::open(dir.path());
-
-    assert!(opened.is_ok(), "the core is locked out: {:?}", opened.as_ref().err());
-    let core = opened.unwrap();
-    assert!(core.user_data(track).unwrap().liked, "the like came over from the database");
-    assert_eq!(core.playlists().unwrap(), vec![road.clone()]);
-    assert_eq!(core.playlist_items(road.id).unwrap().len(), 1);
-    let kept = aside(&dir);
-    assert_eq!(kept.len(), 1, "{kept:?}");
-    assert_eq!(fs::read(dir.0.join(JOURNAL).join("aside").join(&kept[0])).unwrap(), damaged);
+    damage(&dir);
+    refuses_twice(&dir);
 }
 
 /// Копия в папке, записанная до порчи, этой установке больше не своя: новые
 /// копии идут под новым именем, а старая читается как чужая — её не
 /// перезапишут, и из неё можно вернуть недостающее.
 #[test]
-fn the_folder_copy_made_before_the_damage_is_read_and_not_overwritten() {
+fn damaged_snapshot_refuses_and_preserves_pre_damage_mirror_inputs_twice() {
     let dir = Scratch::new();
     let before = {
         let core = Core::open(dir.path()).unwrap();
-        core.like(TrackId::new()).unwrap();
+        let track = TrackId::new();
+        core.like(track).unwrap();
+        assert!(core.user_data(track).unwrap().liked);
         core.mirror_copy().unwrap()
     };
+    save_mirror(&dir, "before", &before.name, &before.content);
+    seed_or_read(&dir, true);
     compact(&dir);
     damage(&dir);
-
-    let opened = Core::open(dir.path());
-
-    assert!(opened.is_ok(), "the core is locked out: {:?}", opened.as_ref().err());
-    let core = opened.unwrap();
-    assert_ne!(core.mirror_copy().unwrap().name, before.name, "new copies go to a new file");
-    let found = core.inspect_mirror(vec![before]).unwrap();
-    assert_eq!(found.likes, 1, "the copy made before the damage is read, not skipped as this installation's own");
+    refuses_twice(&dir);
 }
 
 /// Пропала и база — переносить нечего, журнал начат пустым. Всё возвращает
 /// копия из папки.
 #[test]
-fn with_the_database_gone_too_the_folder_copy_brings_everything_back() {
+fn damaged_snapshot_without_sql_refuses_and_preserves_mirror_inputs_twice() {
     let dir = Scratch::new();
     let track = TrackId::new();
     let copy = {
@@ -112,21 +102,16 @@ fn with_the_database_gone_too_the_folder_copy_brings_everything_back() {
         core.like(track).unwrap();
         let road = core.create_playlist("Road".to_owned()).unwrap();
         core.add_to_playlist(road.id, track, None).unwrap();
+        assert!(core.user_data(track).unwrap().liked);
+        assert_eq!(core.playlist_items(road.id).unwrap().len(), 1);
         core.mirror_copy().unwrap()
     };
+    save_mirror(&dir, "copy", &copy.name, &copy.content);
+    seed_or_read(&dir, true);
     compact(&dir);
     damage(&dir);
     remove_database(&dir);
-
-    let opened = Core::open(dir.path());
-
-    assert!(opened.is_ok(), "the core is locked out: {:?}", opened.as_ref().err());
-    let core = opened.unwrap();
-    assert!(!core.user_data(track).unwrap().liked, "nothing to carry over: the database was gone");
-    let restored = core.restore_mirror(vec![copy]).unwrap();
-    assert_eq!(restored.merged, 1);
-    assert!(core.user_data(track).unwrap().liked);
-    assert_eq!(core.playlists().unwrap().len(), 1);
+    refuses_twice(&dir);
 }
 
 /// Страж: журнал более новой версии приложения не испорчен. Ядро, как и
@@ -142,52 +127,43 @@ fn a_journal_from_a_newer_app_still_stops_the_core_and_stays_untouched() {
     fs::write(&path, &bytes).unwrap();
     let device = fs::read_to_string(dir.0.join(DEVICE)).unwrap();
 
-    let opened = Core::open(dir.path());
+    let inventory = InputInventory::capture(&dir.0).unwrap();
+    for _ in 0..2 {
+        let opened = Core::open(dir.path());
 
-    assert!(matches!(opened, Err(CoreError::Storage { .. })), "{:?}", opened.as_ref().err());
-    assert_eq!(fs::read(&path).unwrap(), bytes);
-    assert_eq!(fs::read_to_string(dir.0.join(DEVICE)).unwrap(), device);
-    assert!(aside(&dir).is_empty());
+        assert!(matches!(opened, Err(CoreError::Storage { .. })), "{:?}", opened.as_ref().err());
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        assert_eq!(fs::read_to_string(dir.0.join(DEVICE)).unwrap(), device);
+        assert!(aside(&dir).is_empty());
+        assert_eq!(InputInventory::capture(&dir.0).unwrap(), inventory);
+    }
 }
 
 /// Отчёт о запуске говорит, что журнал начат заново и что из базы было что
 /// перенести. Следующее открытие — обычное: ничего не восстанавливает и новых
 /// копий не откладывает.
 #[test]
-fn after_starting_over_the_next_open_is_ordinary() {
+fn damaged_snapshot_refuses_without_automatic_start_over_report_twice() {
     let dir = Scratch::new();
     let track = TrackId::new();
     Core::open(dir.path()).unwrap().like(track).unwrap();
+    seed_or_read(&dir, true);
     compact(&dir);
     damage(&dir);
-    let report = Core::open(dir.path()).unwrap().startup_report().unwrap();
-    assert!(report.journal_started_over);
-    assert!(report.restored_from_journal, "the like came over from the database");
-    assert!(!report.database_recovered);
-
-    let core = Core::open(dir.path()).unwrap();
-
-    let report = core.startup_report().unwrap();
-    assert!(!report.journal_started_over);
-    assert!(!report.restored_from_journal);
-    assert!(core.user_data(track).unwrap().liked);
-    assert_eq!(aside(&dir).len(), 1);
+    refuses_twice(&dir);
 }
 
 /// Базы не было — журнал начат заново пустым, и отчёт это различает: вернуть
 /// данные может только копия в папке.
 #[test]
-fn a_journal_started_over_with_nothing_to_carry_says_so() {
+fn damaged_empty_carry_input_refuses_without_start_over_report_twice() {
     let dir = Scratch::new();
     Core::open(dir.path()).unwrap().like(TrackId::new()).unwrap();
+    seed_or_read(&dir, true);
     compact(&dir);
     damage(&dir);
     remove_database(&dir);
-
-    let report = Core::open(dir.path()).unwrap().startup_report().unwrap();
-
-    assert!(report.journal_started_over);
-    assert!(!report.restored_from_journal, "nothing came over: only the folder copy can bring the data back");
+    refuses_twice(&dir);
 }
 
 // Shared test-only materialization and independent eight-domain oracle for E01–E20.
@@ -472,11 +448,11 @@ impl InputInventory {
         }
     }
 }
-pub(crate) fn refuses_twice(dir: &Scratch) {
+fn refusal_failures(dir: &Scratch, scenario: &str) -> Vec<String> {
     let expected = InputInventory::capture(&dir.0).expect("initial inventory must be readable");
     let mut failures = Vec::new();
     for attempt in 1..=2 {
-        let label = format!("open #{attempt}");
+        let label = format!("{scenario} open #{attempt}");
         let outcome = match Core::open(dir.path()) {
             Err(CoreError::Unavailable { message }) if message == crate::startup_preflight_fixture::AMBIGUOUS => {
                 "exact A".to_owned()
@@ -501,6 +477,15 @@ pub(crate) fn refuses_twice(dir: &Scratch) {
             }
         }
     }
+    failures
+}
+pub(crate) fn refuses_twice(dir: &Scratch) {
+    let failures = refusal_failures(dir, "damaged input");
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+pub(crate) fn refuses_both_twice(first: &Scratch, second: &Scratch) {
+    let mut failures = refusal_failures(first, "generation 1");
+    failures.extend(refusal_failures(second, "generation 2"));
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 

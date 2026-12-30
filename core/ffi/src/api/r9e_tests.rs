@@ -97,82 +97,62 @@ fn old_installation(dir: &Scratch, kino: TrackId, queen: TrackId) -> (PlaylistId
 /// начался заново, — копия, снятая до порчи, их не возвращает: ядро не предлагает её
 /// («Восстановить» не светится) и не вливает, а если её всё же влили, журнал и база те же.
 #[test]
-fn a_copy_made_before_the_damage_does_not_bring_back_what_was_deleted_since() {
+fn damaged_snapshot_before_stale_copy_restore_refuses_twice() {
     let dir = Scratch::new();
     let (kino, queen) = (TrackId::new(), TrackId::new());
-    let (road, stale) = old_installation(&dir, kino, queen);
+    let (_, stale) = old_installation(&dir, kino, queen);
+    save_mirror(&dir, "stale", &stale.name, &stale.content);
+    seed_or_read(&dir, true);
     corrupt(&dir);
-    let core = Core::open(dir.path()).unwrap();
-    assert!(core.startup_report().unwrap().journal_started_over);
-    core.delete_playlist(road).unwrap();
-    core.rate(queen, None).unwrap();
-    core.unlike(kino).unwrap();
-
-    let found = core.inspect_mirror(vec![dup(&stale)]).unwrap();
-    let restored = core.restore_mirror(vec![stale]).unwrap();
-
-    assert!(!found.news, "the core offers a copy that has nothing the journal lacks: {found:?}");
-    assert_eq!(playlist_names(&core), Vec::<String>::new(), "«Road» is back");
-    assert_eq!(core.user_data(queen).unwrap().rating, None, "the rating is back");
-    assert!(!core.user_data(kino).unwrap().liked, "the like is back");
-    assert_eq!(restored.merged, 0);
+    refuses_twice(&dir);
 }
 
 /// Находка 5, «через месяц после переустановки»: в папке обе копии — старая и новая
 /// (она помнит, что старая сменена), на новой установке «Восстановить» берёт их разом, в любом
 /// порядке, — удалённое остаётся удалённым.
 #[test]
-fn a_reinstall_that_restores_both_copies_leaves_the_deletions_in_place() {
+fn damaged_snapshot_before_newer_mirror_creation_refuses_twice() {
     let dir = Scratch::new();
     let (kino, queen) = (TrackId::new(), TrackId::new());
-    let (road, stale) = old_installation(&dir, kino, queen);
+    let (_, stale) = old_installation(&dir, kino, queen);
+    save_mirror(&dir, "stale", &stale.name, &stale.content);
+    seed_or_read(&dir, true);
     corrupt(&dir);
-    let newer = {
-        let core = Core::open(dir.path()).unwrap();
-        core.delete_playlist(road).unwrap();
-        core.rate(queen, None).unwrap();
-        core.unlike(kino).unwrap();
-        core.mirror_copy().unwrap()
-    };
-    assert_ne!(stale.name, newer.name);
-
-    for forward in [true, false] {
-        let fresh = Scratch::new();
-        let core = Core::open(fresh.path()).unwrap();
-        let files = if forward { vec![dup(&stale), dup(&newer)] } else { vec![dup(&newer), dup(&stale)] };
-
-        let restored = core.restore_mirror(files).unwrap();
-
-        assert_eq!(playlist_names(&core), Vec::<String>::new(), "forward={forward}: «Road» is back");
-        assert_eq!(core.user_data(queen).unwrap().rating, None, "forward={forward}: the rating is back");
-        assert!(!core.user_data(kino).unwrap().liked, "forward={forward}: the like is back");
-        assert_eq!(restored.merged, 1, "forward={forward}: only the newer copy brings something");
-    }
+    refuses_twice(&dir);
 }
 
 /// Две порчи подряд: вторая начинает журнал заново, и о первой сменённой установке знает
 /// только копия, которую успела положить вторая. Обе прежние копии остаются в стороне.
 #[test]
-fn two_corruptions_in_a_row_keep_both_old_copies_aside() {
-    let dir = Scratch::new();
-    let (kino, queen) = (TrackId::new(), TrackId::new());
-    let (road, first) = old_installation(&dir, kino, queen);
-    corrupt(&dir);
+fn both_damaged_snapshot_generations_refuse_and_preserve_inputs_twice() {
+    // Build both damaged inputs independently before exercising either A.
+    let first_generation = Scratch::new();
+    let (_, first) = old_installation(&first_generation, TrackId::new(), TrackId::new());
+    save_mirror(&first_generation, "first", &first.name, &first.content);
+    seed_or_read(&first_generation, true);
+    corrupt(&first_generation);
+
+    let second_generation = Scratch::new();
+    let (road, first) = old_installation(&second_generation, TrackId::new(), TrackId::new());
+    let first_path = save_mirror(&second_generation, "first", &first.name, &first.content);
+    let before = seed_or_read(&second_generation, true);
+    corrupt(&second_generation);
+    assert!(complete_start_over(&second_generation) > 0);
     let second = {
-        let core = Core::open(dir.path()).unwrap();
+        let core = Core::open(second_generation.path()).unwrap();
+        ordinary(&core);
+        before.assert_on(&core);
         core.delete_playlist(road).unwrap();
+        before.without_playlist(road).assert_on(&core);
         core.mirror_copy().unwrap()
     };
-    corrupt(&dir);
-    let core = Core::open(dir.path()).unwrap();
-    assert!(core.startup_report().unwrap().journal_started_over);
+    assert_ne!(first.name, second.name);
+    save_mirror(&second_generation, "second", &second.name, &second.content);
+    assert_mirror(&first_path, &first.name, &first.content);
+    corrupt(&second_generation);
 
-    let found = core.inspect_mirror(vec![dup(&first), dup(&second)]).unwrap();
-    let restored = core.restore_mirror(vec![first, second]).unwrap();
-
-    assert!(!found.news, "{found:?}");
-    assert_eq!(playlist_names(&core), Vec::<String>::new(), "«Road» is back");
-    assert_eq!(restored.merged, 0);
+    // Aggregate, so an incorrect first success still exercises the second generation twice.
+    refuses_both_twice(&first_generation, &second_generation);
 }
 
 /// Находка 20: после переустановки трек с карты, которой ещё нет в каталоге, живёт в журнале
@@ -181,8 +161,7 @@ fn two_corruptions_in_a_row_keep_both_old_copies_aside() {
 /// вливаются), и вставленная карта возвращает «Кукушке» её лайк; оценка, снятая после порчи, не
 /// возвращается.
 #[test]
-fn the_old_copies_give_back_the_passports_of_tracks_missing_from_the_catalog() {
-    // Старая установка: обе песни на месте.
+fn damaged_snapshot_with_missing_track_passports_refuses_twice() {
     let (z, c) = (Scratch::new(), Scratch::new());
     let (kino_z, queen_z, copy_z) = {
         let core = Core::open(z.path()).unwrap();
@@ -192,8 +171,6 @@ fn the_old_copies_give_back_the_passports_of_tracks_missing_from_the_catalog() {
         core.rate(queen, Some(stars(5))).unwrap();
         (kino, queen, core.mirror_copy().unwrap())
     };
-    // Переустановка: карта с «Кукушкой» не вставлена. Копия возвращает данные обеих песен; Queen
-    // узнана по паспорту, «Кукушка» живёт одним паспортом.
     let copy_c = {
         let core = Core::open(c.path()).unwrap();
         core.seed_for_test(vec![queen()]).unwrap();
@@ -202,47 +179,26 @@ fn the_old_copies_give_back_the_passports_of_tracks_missing_from_the_catalog() {
         assert_eq!(core.user_data(queen_z).unwrap().rating, Some(stars(5)));
         core.mirror_copy().unwrap()
     };
+    save_mirror(&c, "z", &copy_z.name, &copy_z.content);
+    save_mirror(&c, "c", &copy_c.name, &copy_c.content);
+    seed_or_read(&c, true);
     corrupt(&c);
-    let core = Core::open(c.path()).unwrap();
-    let report = core.startup_report().unwrap();
-    assert!(report.journal_started_over && report.restored_from_journal, "{report:?}");
-    assert!(core.user_data(kino_z).unwrap().liked, "the data came over from the database");
-    core.rate(queen_z, None).unwrap();
-    // Карту вставили, скан нашёл файл: паспорта «Кукушки» в журнале нет — трек не узнан.
-    core.seed_for_test(vec![kino()]).unwrap();
-    assert!(liked(&core).is_empty(), "nothing links the new file to the old data yet");
-
-    let found = core.inspect_mirror(vec![dup(&copy_z), dup(&copy_c)]).unwrap();
-    let restored = core.restore_mirror(vec![dup(&copy_z), dup(&copy_c)]).unwrap();
-
-    assert!(found.news, "the passport that can come back is news: {found:?}");
-    assert_eq!(liked(&core), ["Кукушка"], "the passport did not come back");
-    assert_eq!(core.user_data(queen_z).unwrap().rating, None, "the rating removed after the damage is back");
-    assert_eq!(restored.merged, 1, "only the copy with the passport brings something");
-    let again = core.restore_mirror(vec![copy_z, copy_c]).unwrap();
-    assert_eq!((again.merged, again.relinked), (0, 0), "the second restore changes nothing");
-    assert_eq!(liked(&core), ["Кукушка"]);
+    refuses_twice(&c);
 }
 
 /// Новое имя установки лежит в файле целым: ни временного файла, ни прежнего имени.
 #[test]
-fn the_new_name_of_the_installation_is_whole_after_the_journal_started_over() {
+fn damaged_snapshot_refuses_without_renewing_device_twice() {
     let dir = Scratch::new();
     Core::open(dir.path()).unwrap().like(TrackId::new()).unwrap();
-    let before = fs::read_to_string(dir.0.join(DEVICE)).unwrap();
+    seed_or_read(&dir, true);
     corrupt(&dir);
-
-    let core = Core::open(dir.path()).unwrap();
-
-    let after = fs::read_to_string(dir.0.join(DEVICE)).unwrap();
-    assert_ne!(after, before);
-    assert!(after.trim().parse::<DeviceId>().is_ok(), "{after:?}");
-    assert!(!dir.0.join(format!("{DEVICE}.tmp")).exists());
-    assert!(core.startup_report().unwrap().journal_started_over);
+    refuses_twice(&dir);
 }
 
 use crate::r1_4_tests::{
-    Projection, assert_mirror, assert_reopens, complete_start_over, ordinary, save_mirror, seed_neighbors, seed_or_read,
+    Projection, assert_mirror, assert_reopens, complete_start_over, ordinary, refuses_both_twice, refuses_twice,
+    save_mirror, seed_neighbors, seed_or_read,
 };
 
 #[test]

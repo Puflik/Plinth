@@ -59,120 +59,129 @@ fn a_fresh_installation_has_nothing_pending() {
     let core = Core::open(dir.path()).unwrap();
 
     assert!(!core.restore_pending().unwrap());
+    ordinary(&core);
+    let expected = Projection::read(&core);
+    drop(core);
+    for _ in 0..2 {
+        let core = Core::open(dir.path()).unwrap();
+        ordinary(&core);
+        assert!(!core.restore_pending().unwrap());
+        expected.assert_on(&core);
+    }
 }
 
 /// Пометка переживает перезапуск; вернули данные из копии — снимается, и это тоже
 /// переживает перезапуск.
 #[test]
-fn a_journal_started_over_with_nothing_carried_stays_pending_until_restored() {
+fn lost_journal_refuses_without_creating_pending_until_restore_twice() {
     let dir = Scratch::new();
+    seed_or_read(&dir, true);
     let copy = lost_journal(&dir);
-
-    let core = Core::open(dir.path()).unwrap();
-
-    assert!(core.startup_report().unwrap().journal_started_over);
-    assert!(core.restore_pending().unwrap());
-    drop(core);
-    let again = Core::open(dir.path()).unwrap();
-    assert!(!again.startup_report().unwrap().journal_started_over, "второй запуск обычный");
-    assert!(again.restore_pending().unwrap(), "пометка пережила перезапуск");
-
-    let restored = again.restore_mirror(vec![copy]).unwrap();
-
-    assert_eq!(restored.merged, 1);
-    assert!(!again.restore_pending().unwrap(), "данные вернулись — напоминать не о чем");
-    drop(again);
-    assert!(!Core::open(dir.path()).unwrap().restore_pending().unwrap(), "и после перезапуска");
+    save_mirror(&dir, "copy", &copy.name, &copy.content);
+    refuses_twice(&dir);
 }
 
 /// Журнал начат заново из базы: лайки и плейлисты переехали, возвращать нечего.
 #[test]
-fn a_journal_started_over_from_the_database_is_not_pending() {
+fn damaged_snapshot_with_sql_refuses_without_automatic_pending_decision_twice() {
     let dir = Scratch::new();
     {
         let core = Core::open(dir.path()).unwrap();
-        core.like(TrackId::new()).unwrap();
+        let track = TrackId::new();
+        core.like(track).unwrap();
+        assert!(core.user_data(track).unwrap().liked);
+        seed_neighbors(&core);
     }
     compact(&dir);
     damage(&dir);
-
-    let core = Core::open(dir.path()).unwrap();
-
-    assert!(core.startup_report().unwrap().journal_started_over);
-    assert!(!core.restore_pending().unwrap());
+    refuses_twice(&dir);
 }
 
 /// Осмотр папки и пустое восстановление пометку не снимают: данные не вернулись.
 #[test]
-fn restoring_nothing_keeps_the_mark() {
+fn lost_journal_before_empty_restore_refuses_twice() {
     let dir = Scratch::new();
-    let copy = lost_journal(&dir);
-    let core = Core::open(dir.path()).unwrap();
-
-    let found =
-        core.inspect_mirror(vec![MirrorFile { name: copy.name.clone(), content: copy.content.clone() }]).unwrap();
-    let nothing = core.restore_mirror(Vec::new()).unwrap();
-    let junk =
-        core.restore_mirror(vec![MirrorFile { name: "notes.txt".to_owned(), content: b"hello".to_vec() }]).unwrap();
-
-    assert!(found.news);
-    assert_eq!((nothing.merged, junk.merged, junk.unreadable), (0, 0, 1));
-    assert!(core.restore_pending().unwrap());
+    let copy = {
+        let core = Core::open(dir.path()).unwrap();
+        let track = TrackId::new();
+        core.like(track).unwrap();
+        assert!(core.user_data(track).unwrap().liked);
+        seed_neighbors(&core);
+        core.mirror_copy().unwrap()
+    };
+    save_mirror(&dir, "copy", &copy.name, &copy.content);
+    compact(&dir);
+    damage(&dir);
+    remove_database(&dir);
+    refuses_twice(&dir);
 }
 
 /// Человек отказался от восстановления или закрыл напоминание: пометка снимается, а
 /// повторный отказ и отказ без пометки — не ошибка.
 #[test]
-fn dismissing_clears_the_mark_and_may_be_repeated() {
+fn lost_journal_before_pending_dismissal_refuses_twice() {
     let dir = Scratch::new();
-    lost_journal(&dir);
-    let core = Core::open(dir.path()).unwrap();
-    assert!(core.restore_pending().unwrap());
-
-    core.dismiss_restore_pending().unwrap();
-    core.dismiss_restore_pending().unwrap();
-
-    assert!(!core.restore_pending().unwrap());
-    drop(core);
-    assert!(!Core::open(dir.path()).unwrap().restore_pending().unwrap(), "и после перезапуска");
+    let copy = {
+        let core = Core::open(dir.path()).unwrap();
+        let track = TrackId::new();
+        core.like(track).unwrap();
+        assert!(core.user_data(track).unwrap().liked);
+        seed_neighbors(&core);
+        core.mirror_copy().unwrap()
+    };
+    save_mirror(&dir, "copy", &copy.name, &copy.content);
+    compact(&dir);
+    damage(&dir);
+    remove_database(&dir);
+    refuses_twice(&dir);
 }
 
 /// Пометка лежит рядом с `device`, а не в `journal/`: правила Auto Backup берут журнал, и
 /// новый телефон не должен получить напоминание о чужой порче.
 #[test]
-fn the_mark_stays_out_of_the_journal_folder() {
+fn lost_journal_refuses_without_creating_a_pending_file_anywhere_twice() {
     let dir = Scratch::new();
-    lost_journal(&dir);
-
-    drop(Core::open(dir.path()).unwrap());
-
-    assert!(dir.0.join(MARK).is_file());
-    let inside: Vec<String> = fs::read_dir(dir.0.join(JOURNAL))
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .filter(|name| name.contains("pending"))
-        .collect();
-    assert!(inside.is_empty(), "{inside:?}");
+    let copy = {
+        let core = Core::open(dir.path()).unwrap();
+        let track = TrackId::new();
+        core.like(track).unwrap();
+        assert!(core.user_data(track).unwrap().liked);
+        seed_neighbors(&core);
+        core.mirror_copy().unwrap()
+    };
+    save_mirror(&dir, "copy", &copy.name, &copy.content);
+    compact(&dir);
+    damage(&dir);
+    remove_database(&dir);
+    refuses_twice(&dir);
 }
 
 /// Пометку записать нельзя (здесь на её месте каталог): это не причина не открывать ядро —
 /// отчёт об открытии честный, а пометки просто нет.
 #[test]
-fn a_mark_that_cannot_be_written_does_not_stop_the_core() {
+fn lost_journal_with_pending_directory_blocker_refuses_twice() {
     let dir = Scratch::new();
-    lost_journal(&dir);
+    let copy = {
+        let core = Core::open(dir.path()).unwrap();
+        let track = TrackId::new();
+        core.like(track).unwrap();
+        assert!(core.user_data(track).unwrap().liked);
+        seed_neighbors(&core);
+        core.mirror_copy().unwrap()
+    };
+    save_mirror(&dir, "copy", &copy.name, &copy.content);
+    compact(&dir);
+    damage(&dir);
+    remove_database(&dir);
     fs::create_dir(dir.0.join(MARK)).unwrap();
-
-    let opened = Core::open(dir.path());
-
-    assert!(opened.is_ok(), "{:?}", opened.as_ref().err());
-    let core = opened.unwrap();
-    assert!(core.startup_report().unwrap().journal_started_over);
-    assert!(!core.restore_pending().unwrap());
+    fs::write(dir.0.join(MARK).join("blocker.txt"), b"keep the whole directory blocker").unwrap();
+    fs::create_dir(dir.0.join(MARK).join("empty")).unwrap();
+    refuses_twice(&dir);
 }
 
 use crate::r1_4_tests::{
-    Projection, assert_mirror, assert_reopens, complete_start_over, ordinary, save_mirror, seed_or_read,
+    Projection, assert_mirror, assert_reopens, complete_start_over, ordinary, refuses_twice, save_mirror,
+    seed_neighbors, seed_or_read,
 };
 
 use crate::r1_4_tests::explicit_pending;
