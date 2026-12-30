@@ -375,15 +375,26 @@ fn projection_overflow_is_malformed_even_with_valid_yrs_and_crc() -> TestResult 
 
 #[test]
 fn crc_valid_yrs_apply_panic_is_reported_as_malformed_without_unwinding() -> TestResult {
-    // Existing locked-yrs r9b apply-panic corpus, transcoded from v1 into v2.
-    let raw_v1 = [
-        0x01, 0x02, 0x07, 0x01, 0x00, 0x00, 0x00, 0x00, 0x05, 0x00, 0x02, 0x07, 0x05, 0x02, 0x07, 0x01, 0x01, 0x03,
-        0x01, 0x04, 0x01, 0x04, 0x01, 0x07, 0x06, 0x07, 0x01, 0x00, 0x05, 0x04, 0x00, 0x03, 0x02, 0x00, 0x06, 0x03,
-        0x06, 0x06, 0x06, 0x03, 0x05, 0x05, 0x02, 0x00, 0x06, 0x04, 0x04, 0x06, 0x02, 0x01, 0x02, 0x00, 0x01, 0x04,
-        0x04, 0x07, 0x06, 0x02, 0x03, 0x02, 0x01, 0x01, 0x07, 0x07, 0x05, 0x02, 0x00, 0x04, 0x03, 0x05, 0x01, 0x06,
-        0x04, 0x06, 0x02, 0x07, 0x05, 0x00, 0x06, 0x03, 0x04, 0x04, 0x04, 0x03,
-    ];
-    let bytes = encode(&Update::decode_v1(&raw_v1)?.encode_v2(), AT);
+    use yrs::encoding::read::Cursor;
+    use yrs::updates::decoder::{Decoder, DecoderV2};
+
+    // Keep the r9b corpus's two zero-length GC blocks, starting at clock zero.
+    // Omit its unordered delete set and unused tail, which cannot encode as v2.
+    let raw_v1 = [0x01, 0x02, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+    let raw_v2 = Update::decode_v1(&raw_v1)?.encode_v2();
+    let bytes = encode(&raw_v2, AT);
+    assert!(decode(&bytes).is_ok(), "fixture must have a valid PLNM CRC");
+    assert_eq!(&bytes[HEADER..], raw_v2);
+
+    let mut decoder = DecoderV2::new(Cursor::new(&raw_v2))?;
+    let update = Update::decode(&mut decoder)?;
+    assert!(decoder.read_to_end()?.is_empty(), "fixture must decode completely before application");
+    let applied = catch_unwind(AssertUnwindSafe(|| {
+        let doc = Doc::new();
+        let mut txn = doc.transact_mut();
+        txn.apply_update(update)
+    }));
+    assert!(applied.is_err(), "fixture must panic while applying the fully decoded v2 update");
     let result = catch_unwind(AssertUnwindSafe(|| {
         inspect_plnm(&[NamedPlnm { name: "panic", bytes: &bytes }], unlimited()).err()
     }));
