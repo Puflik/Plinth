@@ -203,6 +203,38 @@ git diff --check
 
 Scoped rustfmt --check, git diff --check и сравнение защищённого файла с `5cff77c` PASS. Регрессии и Clippy ещё не запускались из-за обязательного останова; 25 PASS не достигнуты. Полный plinth-sync/FFI и push остаются координатору. Коммит содержит только три разрешённых production-файла и этот раздел отчёта.
 
+Продолжение после split, 2026-12-31: фактически `gpt-6.1-sol`, `high`, начало `a3c9255`, ветка `work/journal-plnm-inspect`. Прочитаны AGENTS/README/AGENT_ROLES, ограниченный CODEX, точные разделы задания и допуск Astra max `journal-plnm-split-pre-20261231.md`; применены rust-patterns/rust-testing/git-workflow. Окна 30%/51% и устаревший граф проверены координатором. Внесена ровно утверждённая регистрация существующего unit-модуля под `cfg(test)`, выделен локальный decode и добавлен `before_apply()` под `cfg(test)` непосредственно перед существующим apply. Защита `734b09d`, r9b и остальной production не изменялись. Запускаются обязательные проверки с исходными target/profile/jobs, логи `/tmp/plinth-plnm-72sokM18/wire-*.log`; результаты будут дописаны.
+
+Новый unit реально выполнен: **ровно 1 PASS**, 116 filtered, exit 0; `wire-unit.log`. Координатор уведомлён сразу после GREEN. Нулевая выборка GREEN не считалась.
+
+Проверка продолжения `integration`: **PASS**, test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s; `wire-integration.log`.
+
+Проверка продолжения `r9b`: **PASS**, test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s; `wire-r9b.log`.
+
+Проверка продолжения `inspect`: **PASS**, test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 97 filtered out; finished in 0.04s; `wire-inspect.log`.
+
+Проверка продолжения `inspect-history`: **PASS**, test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 114 filtered out; finished in 0.07s; `wire-inspect-history.log`.
+
+Проверка продолжения `mirror-integration`: **PASS**, test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s; test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s; `wire-mirror-integration.log`.
+
+Проверка продолжения `mirror-unit`: **PASS**, test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 111 filtered out; finished in 0.11s; `wire-mirror-unit.log`.
+
+Проверка продолжения `stale`: **PASS**, test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 108 filtered out; finished in 0.24s; `wire-stale.log`.
+
+Проверка продолжения `clippy`: **PASS**, exit 0; `wire-clippy.log`.
+
+Проверка продолжения `fmt`: **PASS**, exit 0; `wire-fmt.log`.
+
+Проверка продолжения `diff-check`: **PASS**, exit 0; `wire-diff-check.log`.
+
+Проверка продолжения `protected`: **PASS**, exit 0; `wire-protected.log`.
+
+Проверка продолжения `r9b-unchanged`: **PASS**, exit 0; `wire-r9b-unchanged.log`.
+
+Проверка продолжения `production-unchanged`: **PASS**, exit 0; `wire-production-unchanged.log`.
+
+Итог продолжения: все обязательные проверки GREEN с согласованными target/profile/jobs; ошибок и корректирующих попыток не было. Изменены только `inspect.rs` и настоящий раздел отчёта. Минимальный diff точно совпадает с разрешённой проводкой; оба protected-файла совпадают с `734b09d`, r9b с `5cff77c`, оба mirror production с `084d7ac`. Полный plinth-sync/FFI, независимое Astra max ревью, закрепление baseline, CI и push выполняет координатор; Android/SAF не проверялись. Локальный коммит этой проводки фиксируется в назначенной ветке без слияния или перебазирования.
+
 ## Ревью
 
 _Независимый Astra max: до кода и после, коммит ревью, неизменность защиты, CI, инварианты и итог._

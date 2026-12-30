@@ -17,6 +17,10 @@ use yrs::{Array, Doc, Map, ReadTxn, StateVector, Transact, Update};
 use super::JournalState;
 use super::doc::Roots;
 
+#[cfg(test)]
+#[path = "inspect_plnm_panic_tests.rs"]
+mod inspect_plnm_panic_tests;
+
 pub struct JournalInput<'a> {
     pub snapshot: Option<&'a [u8]>,
     pub tail: Option<&'a [u8]>,
@@ -182,7 +186,10 @@ fn inspect(input: JournalInput<'_>) -> Result<JournalInspection, InspectError> {
 pub(crate) fn inspect_snapshot_v2(bytes: &[u8]) -> Result<JournalState, InspectError> {
     let doc = Doc::new();
     let roots = Roots::new(&doc);
-    doc.transact_mut().apply_update(update(bytes, true)?).map_err(|_| InspectError::Malformed)?;
+    let update = update(bytes, true)?;
+    #[cfg(test)]
+    inspect_plnm_panic_tests::before_apply();
+    doc.transact_mut().apply_update(update).map_err(|_| InspectError::Malformed)?;
     inspect_state(&doc, &roots).map(|(state, _)| state)
 }
 
