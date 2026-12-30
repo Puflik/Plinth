@@ -29,6 +29,7 @@ mod r1_4_tests;
 mod r1_5_tests;
 #[cfg(test)]
 mod r9b_tests;
+mod returned_journal_capture;
 #[cfg(test)]
 mod returned_journal_capture_tests;
 mod returned_journal_preview;
@@ -51,6 +52,7 @@ use std::sync::Arc;
 
 pub use logging::{CoreLogLevel, CoreLogRecord, CoreLogger};
 use plinth_types::CoreError;
+pub use returned_journal_capture::ReturnedJournalCapture;
 pub use returned_journal_preview::{
     ReturnedJournalFile, ReturnedJournalInput, ReturnedJournalPreview, ReturnedJournalSummary,
 };
