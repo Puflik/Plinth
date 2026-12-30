@@ -21,6 +21,7 @@ mod journal_loss_fixture;
 mod journal_loss_tests;
 mod logging;
 mod panic;
+mod plnm_preview;
 #[cfg(test)]
 mod plnm_preview_tests;
 #[cfg(test)]
@@ -54,6 +55,9 @@ use std::sync::Arc;
 
 pub use logging::{CoreLogLevel, CoreLogRecord, CoreLogger};
 use plinth_types::CoreError;
+pub use plnm_preview::{
+    PlnmFile, PlnmFileSummary, PlnmInput, PlnmPreview, PlnmPreviewLimits, PlnmRelation, PlnmSummary,
+};
 pub use returned_journal_capture::ReturnedJournalCapture;
 pub use returned_journal_preview::{
     ReturnedJournalFile, ReturnedJournalInput, ReturnedJournalPreview, ReturnedJournalSummary,

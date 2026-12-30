@@ -121,7 +121,7 @@ cargo +1.98.1 fmt --all -- --check
 
 ## Отчёт исполнителя
 
-_Исполнение не начиналось; требуется предварительное ревью Astra max._
+2026-12-31, фактически `gpt-6.1-sol`, `high`, без подагентов. Прочитаны AGENTS/README/AGENT_ROLES и вводный диапазон CODEX, задача, предварительный допуск Astra max `journal-plnm-preview-pre-20261231.md`, принятые диапазоны решения и strict/ReturnedJournal образец. Граф отстаёт, координатор сверил его до назначения; compilation-RED принят из `/tmp/plinth-folder-1W2oFffF/red.log`. Production реализует предварительную проверку четырёх явных budgets с checked-суммами/256 MiB и saturating u64→usize, полный strict inspector, owned immutable summary, полный bytes recheck без нормализации или открытия source. Проверки завершены: targeted PLNM — 8 PASS; полный FFI — 313 PASS / 1 прежний M110 FAIL (`startup_preflight_tests::m110_returned_snapshot_and_tail_without_sql_or_device_requires_choice_twice`), ровно известное падение базы 305/1 плюс восемь новых PASS. Логи: `/tmp/plinth-folder-1W2oFffF/{targeted,full,clippy}.log`. `clippy --all-targets -- -D warnings`, `fmt --all -- --check` и `git diff --check` PASS. Guard: защищённый файл побайтово неизменен против `7c358d3`, список всех test-only регистраций в lib.rs тот же. Коррекции после проверок не потребовались; M110 вне scope не менялся. Экспорт UniFFI компилируется; generated Kotlin/AVD проверяет координатор отдельно. Локальный коммит, push и независимая приёмка оставлены координатору.
 
 ## Ревью
 
