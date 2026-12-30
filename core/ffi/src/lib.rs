@@ -29,6 +29,8 @@ mod r1_4_tests;
 mod r1_5_tests;
 #[cfg(test)]
 mod r9b_tests;
+#[cfg(test)]
+mod returned_journal_preview_tests;
 mod session;
 #[cfg(test)]
 mod startup_preflight_fixture;
