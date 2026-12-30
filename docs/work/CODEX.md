@@ -39,12 +39,15 @@ README описывает выпущенную 0.2.3; текущую работ�
 база 0fb347e, [план](https://github.com/Puflik/Plinth/commit/c7b06652ecab7faf03ad9f0e11a751efb28166a3)
 и [15 защищённых тестов](https://github.com/Puflik/Plinth/commit/8c5e1a888373bc1d37bbbcf18f41190bdd29694c).
 [Допуск Astra](journal-capture-pre-20261230.md#L30) ограничен чтением
-до открытия библиотеки. Нужна реализация с закреплёнными каталогами,
-повторной описью и проверкой содержимого, затем ревью фактического кода.
-Временная Android-проба на API 35 подтвердила доступность операций
-с дескрипторами. Её исходники и лог при наличии в
-`/tmp/plinth-capture-lJ07PrJD/pathcheck/`. Эта проба не вызывает Plinth.
-Разрешения на автоматическое восстановление или запись по-прежнему нет.
+до открытия библиотеки. [Исполнение Sol](https://github.com/Puflik/Plinth/commit/e6852c0483354bbd38c72ecb9bb77802d3bb8970)
+добавляет `ReturnedJournalCapture.inspect(dataDir)`, `summary()` и
+`recheck()`. На Linux 15/15 новых и 305/306 всех FFI, прежний сбой M110.
+[Вызовы из Kotlin на Android 35](journal-capture-android-20261230.md)
+выполнены в тестовом APK. Логи при наличии в `/tmp/plinth-capture-lJ07PrJD/`.
+До итогового ревью и [CI](https://github.com/Puflik/Plinth/actions/runs/52815899027)
+не сливать. Даже успешный recheck не разрешает восстановление.
+Дальше [строгая проверка набора PLNM и выбор копии до Core](journal-m110-design-20261230.md#L279).
+Экран и подтверждение восстановления пока не подключены.
 
 **30 декабря, чистый предпросмотр.** В `../Plinth-journal-returned-preview`
 на ветке `work/journal-returned-preview` реализован [ReturnedJournalPreview](https://github.com/Puflik/Plinth/commit/0fb347e3e3b387187400167489a2307fae04f43e).
