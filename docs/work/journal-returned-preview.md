@@ -3,7 +3,7 @@
 > Файл задачи по `docs/work/TEMPLATE.md`; исполнитель меняет только отчёт.
 
 - **Ветка:** `work/journal-returned-preview` · **Ворктри:** `/home/puflik/src/Plinth-journal-returned-preview`
-- **Основа:** `125dfadb6e6847739160934105bef926d1580dc4` · **Коммит тестов:** будет закреплён полным SHA после первого коммита.
+- **Основа:** `125dfadb6e6847739160934105bef926d1580dc4` · **Коммит тестов:** `8c7da55b0e7249afa4aec319178ad74327a8a59a` (первый в ветке).
 - **Откуда:** `docs/work/journal-m110-design-20261230.md`, строки 47–200, 341–362 основного клона.
 - **Данные пользователя:** да, returned PLNJ; без восстановления, активации и записи.
 - **Исследование и ревью:** `gpt-6-astra`, `max`.
@@ -79,14 +79,14 @@ ReturnedJournalPreview::recheck(&self, current: ReturnedJournalInput)
 
 SHA-256 исходного lib.rs: `fdbce6b6acbf31d2dd902216e3890eea3609fd7a13cd02a72fb5201ed081a9ad`; lib.rs с единственным test-подключением: `c3b6ef3d0cbd953fb0d3cdf3d384867a5cae3e630d7859214d78341892767ddf`.
 
-lib.rs нельзя защитить целиком: ему разрешены два production-добавления. Для проверки использовать точный diff к коммиту тестов: только эти mod/pub use допустимы, никаких удалённых/изменённых старых строк, cfg, модулей или экспортов. Дополнительно сравнить удалением только новых mod/pub use с исходным lib.rs. До запуска исполнителя Astra max подтверждает эту отдельную защиту подключений или дополняет её тестами с новой опорой; обход защиты не допускается. После кода выполнить точную проверку (TEST_COMMIT заменить полным SHA из шапки):
+lib.rs нельзя защитить целиком: ему разрешены два production-добавления. Для проверки использовать точный diff к коммиту тестов: только эти mod/pub use допустимы, никаких удалённых/изменённых старых строк, cfg, модулей или экспортов. Дополнительно сравнить удалением только новых mod/pub use с исходным lib.rs. До запуска исполнителя Astra max подтверждает эту отдельную защиту подключений или дополняет её тестами с новой опорой; обход защиты не допускается. После кода выполнить точную проверку по закреплённому SHA:
 
 ```sh
 python3 - <<'PY_GUARD'
 from pathlib import Path
 import re
 import subprocess
-baseline = subprocess.check_output(["git", "show", "TEST_COMMIT:core/ffi/src/lib.rs"]).decode()
+baseline = subprocess.check_output(["git", "show", "8c7da55b0e7249afa4aec319178ad74327a8a59a:core/ffi/src/lib.rs"]).decode()
 current = Path("core/ffi/src/lib.rs").read_text()
 module = "mod returned_journal_preview;\n"
 assert current.count(module) == 1
@@ -146,7 +146,7 @@ Scoped format (из core, не форматировать дерево): `rustfm
 
 Фактический targeted argv/env — ровно команда из «Проверки», cwd `/home/puflik/src/Plinth-journal-returned-preview/core`, полный вывод `/tmp/plinth-journal-returned-preview-red.log`, exit 101. Скомпилированы текущие plinth-types/library/providers/sync/ffi из назначенного worktree с разрешённым кэшем; единственная диагностика E0432 в строке 12 нового файла: нет четырёх контрактных root exports ReturnedJournalFile/Input/Preview/Summary. Других ошибок нет; runtime не запускался. Новый API ещё отсутствует, этот RED не проверяет поведение и требует runtime после реализации. Полный FFI не повторялся до кода согласно назначению; baseline 270/1 остаётся внешним измерением координатора.
 
-SHA-256 нового protected файла: `7acb844abf607109294f495004700c43749e78c566086326c28a8c80a013de5e`. После первого коммита отдельным docs-only коммитом закрепить фактический полный SHA защиты. Push выполняет координатор; планировщик не пушит и не запускает release. Проверки Clippy/full FFI/Android/CI сейчас не запускались: production отсутствует, targeted заведомо compilation RED. До выполнения Astra max реализации нет.
+SHA-256 нового protected файла: `7acb844abf607109294f495004700c43749e78c566086326c28a8c80a013de5e`. Первый локальный test-only коммит `8c7da55b0e7249afa4aec319178ad74327a8a59a`; полный SHA закреплён следующим отдельным docs-only коммитом без изменения тестов или lib.rs. Push выполняет координатор; планировщик не пушит и не запускает release. Проверки Clippy/full FFI/Android/CI сейчас не запускались: production отсутствует, targeted заведомо compilation RED. До выполнения Astra max реализации нет.
 
 ## Отчёт исполнителя
 
