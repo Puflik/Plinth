@@ -38,6 +38,11 @@ README описывает выпущенную 0.2.3; текущую работ�
 `work/journal-plnm-inspect` от e6852c0 в `../Plinth-journal-plnm-inspect`.
 [Решение Astra](journal-plnm-design-20261231.md#L48) определяет
 строгую проверку переданных имён и байтов до выбора пользователем.
+[План с 25 тестами](https://github.com/Puflik/Plinth/commit/2ff41ab6332a32722db8d8ef4eca929fcbfbe5c2)
+и опора 5cff77c [прошли ревью до кода](journal-plnm-pre-20261231.md#L6).
+[Пример со снятым лайком](journal-plnm-probe-20261231.md) проверен
+на старом обработчике. После реализации нужны сверка старых тестов,
+проверка примера на новом обработчике и независимое ревью.
 База 257/257 plinth-sync, локальный лог при наличии
 `/tmp/plinth-plnm-72sokM18/baseline.log`. Основание в
 [плане восстановления](journal-m110-design-20261230.md#L279).
