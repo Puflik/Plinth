@@ -1,5 +1,69 @@
 # journal-ffi-expectations — разведение 49 прежних FFI-сценариев
 
+## Следующее назначение: E44, противоречивая версия SQL, 2026-12-30
+
+- **Ветка/worktree:** `work/journal-ffi-expectations`, `/home/puflik/src/Plinth-journal-ffi-expectations`; **основа:** `320a40f28901c17339331166094204ad29ba0d5c`; **новый коммит тестов:** будет записан после защитного коммита, прежние опоры не заменяются.
+- **Данные пользователя:** SQLite/журнал/CRDT; **исследование/ревью:** `gpt-6-astra`, `max`; **планировщик, назначенный и фактический:** `gpt-6.1-sol`, `xhigh`; **исполнитель затем:** `gpt-6.1-sol`, `high`, узкое изменение Rust; без подагентов.
+- **Источник решения:** `docs/work/journal-loss-post-20261230.md`, строки 54–68 в основном worktree; **план до реализации:** отдельное Astra max ещё обязательно, этот план сам по себе не разрешает исполнение.
+
+### Цель, контекст и решение E44
+
+Сохранить настоящие законченные схемы 1–4 и выдавать точный `ProbeError::Malformed`, когда заявленный номер противоречит известному объекту последующей app-миграции. Читать `startup_probe.rs:219–310`, m0002/m0003/m0004 и новый отдельный test-файл; остальной исторический документ не расширяет это назначение.
+
+Оставить существующую проверку обязательных объектов. В её пределах запретить наличие собственных объектов будущей для заявленного номера миграции: при `<2` — таблицы `scan_file`; при `<3` — `track/album.title_sort`, `track/album.artist_sort`, `artist.name_sort`, `scan_file.folder`; при `<4` — `track/album.sort_artist_credit`. Наличие каждого такого известного объекта означает Malformed; не запускать миграции. Версию и объекты читать через SQLite-представление приватно скопированной DB/WAL, включая применённый committed WAL, а не только физический заголовок основного файла. Новых публичных API нет.
+
+Не вводить общий запрет посторонних таблиц/колонок/индексов, полный integrity scan, проверку длины, дублирование SQLite в session или blanket-отказ настоящим v1/v2/v3. Эта подготовка не меняет production. После уже выполненных трёх SQL-отказов нижний Malformed должен провести неизменный E44 в точный AMBIGUOUS существующим FFI-путём.
+
+### Инварианты и файлы E44
+
+Сохранить read-only захват, бюджеты, typed Access/Unsupported/ResourceLimit, прежние malformed/incomplete, WAL/SHM, безопасный приватный scratch и cleanup. Повторный probe не меняет переданные DB/WAL/SHM, исходные имена/пути/байты и отсутствие sidecar; оба результата сравниваются с единственным исходным набором. Никаких migration/rebuild/relink/quarantine/prune/repair/recovery, новых FFI-ветвей или изменений формата.
+
+**Менять исполнителю только:** `core/library/src/db/startup_probe.rs` в существующей проверке схемы и необходимые приватные helpers, подраздел «Отчёт исполнителя E44» ниже. **Не трогать:** все остальные файлы, миграции, зависимости, session/FFI, исторические назначения и отчёты. Любое расширение требует нового решения координатора.
+
+**Защищённые новые тесты:** весь `core/library/src/db/startup_probe_version_tests.rs` и единственное `#[cfg(test)] mod startup_probe_version_tests;` в `core/library/src/db/mod.rs`, от нового защитного коммита. Планировщику разрешены только эти два файла и этот новый верхний раздел. Все прежние protected-файлы/подключения и полные опоры ниже остаются неизменными; особо E44/r1_5 — `a9d09e08184bda13bef04e4adcd647166460fee8`, прежние lower-файлы/подключения — `9971b103b6d0e15be826ec1bb10e4ed36ccc9487`. Новый SHA добавляется, старые не заменяются.
+
+### Тесты и baseline E44
+
+Независимый pre-edit корпус координатора: `/tmp/plinth-sql-dec30-TI5rd52H/matrix-before.log` — true 1–4 дают Ok; все шесть ложных понижений дают Ok; >4 даёт Unsupported. Это причина RED новых тестов, не регрессия SQL-этапа.
+
+Десять новых отдельных тестов используют только подлинные завершённые checked-in `core/ffi/tests/fixtures/startup_schema_pairs/v1-healthy/library.db` … `v4-healthy/library.db` через `include_bytes!`, без синтетической реконструкции схемы. Четыре контроля требуют Ok с точным номером. Шесть отрицательных 2→1, 3→1/2, 4→1/2/3 меняют только `[60,64)` и требуют ровно Malformed. Для каждого входа выполняются оба вызова с теми же захваченными байтами; после каждого проверяются полный исходный inventory, DB/WAL/SHM и удаление scratch, затем проверяются оба исхода. WAL/SHM здесь отсутствуют и обязаны остаться отсутствующими; действующие отдельные WAL-тесты сохраняются.
+
+**Фактический первый baseline:** 0 GREEN/10 runtime RED, exit 101; все десять возвращают Incomplete оба раза. Исходные `core/library/tests/fixtures/db/v1.db` … `v4.db` имеют пользовательские строки, но только meta launches=1, без journal_id/journal_seq. Координатор назначил единственную коррекцию: использовать готовые healthy schema-pairs DB напрямую, без подготовки marks или изменения fixture-файлов; после коррекции выполнен точный baseline из `core`: **4 GREEN/6 runtime RED/0 ignored**, exit 101, `/tmp/plinth-e44-version-corrected.log`. Старый лог `/tmp/plinth-e44-version-baseline.log` сохранён как диагностика единственной коррекции; production не менялся, реализация запрещена до Astra max.
+
+### Проверки и приёмка E44
+
+Из `core`: `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo +1.98.1 test --locked --offline -p plinth-library --lib startup_probe_version_tests -- --test-threads=1`; после реализации все десять GREEN. Scoped fmt нового файла: `rustfmt +1.98.1 --edition 2024 --check library/src/db/startup_probe_version_tests.rs`; `git diff --check`.
+
+После Astra max и реализации нужны прежние lower/WAL/Unsupported/malformed/incomplete проверки, неизменный FFI E44 и поимённая сверка всех 254 исходов с SQL-этапом: ожидается 247 PASS/7 FAIL → 248 PASS/6 FAIL, ровно E44 FAILED → ok; это прогноз, не выполненная проверка. Нужны Android runtime, поимённый CI и независимое Astra max после кода; пять snapshot RED и M110 остаются, слияние запрещено.
+
+**Готово, когда:** новый lower-набор 10/0; настоящие схемы, WAL и прежние исходы сохранены; E44 сменился единственным ожидаемым образом; protected diff пуст; Astra max/CI/runtime подтверждены. **Остановиться и написать:** нужен файл вне allowlist, сомнение в oracle/решении, нарушение инвариантов либо вторая неожиданно упавшая проверка после одной попытки исправления.
+
+### Отчёт планировщика E44
+
+Фактически `gpt-6.1-sol`, `xhigh`; разрешённые тесты и план записаны перед запуском. Исходная ветка чистая на `320a40f28901c17339331166094204ad29ba0d5c`; независимая матрица координатора прочитана, все шесть ложных успехов подтверждены. Production и старые тесты не изменены; первый baseline неожиданно дал 0/10, все исходы Incomplete; scoped rustfmt и diff --check прошли. Причина подтверждена read-only: исходные migration fixtures не имеют journal marks при пользовательских строках; координатор явно переназначил готовые полные schema-pairs DB, без подготовки marks. Единственная коррекция дала требуемые **4 GREEN/6 runtime RED/0 ignored**, exit 101; каждый RED имеет оба ложных Ok с пониженным номером после всех bytes/inventory/cleanup проверок. Точная команда выполнена из `core` с заданными offline/locked/toolchain/profile flags; лог `/tmp/plinth-e44-version-corrected.log`. Scoped rustfmt нового файла и `git diff --check` прошли. После сохранённой остановки по лимиту подтверждены неизменность старых E44/lower-опор, только три назначенных файла, ровно одно test-only подключение и сохранность исторического текста; scoped fmt/diff повторно зелёные. Прежние WAL/FFI/Android/CI сейчас не запускались: подготовка ограничена новым набором, production не менялся. Граф запрошен координатором и отстаёт; обновление здесь не выполнялось.
+
+```text
+db::startup_probe_version_tests::genuine_schema_1_is_accepted_twice ok
+db::startup_probe_version_tests::genuine_schema_2_is_accepted_twice ok
+db::startup_probe_version_tests::genuine_schema_3_is_accepted_twice ok
+db::startup_probe_version_tests::genuine_schema_4_is_accepted_twice ok
+db::startup_probe_version_tests::schema_2_declared_1_is_malformed_twice FAILED
+db::startup_probe_version_tests::schema_3_declared_1_is_malformed_twice FAILED
+db::startup_probe_version_tests::schema_3_declared_2_is_malformed_twice FAILED
+db::startup_probe_version_tests::schema_4_declared_1_is_malformed_twice FAILED
+db::startup_probe_version_tests::schema_4_declared_2_is_malformed_twice FAILED
+db::startup_probe_version_tests::schema_4_declared_3_is_malformed_twice FAILED
+```
+
+### Отчёт исполнителя E44
+
+_Не начат; перед ним требуется отдельное Astra max плана. Фактические модель/effort, commit, проверки и ограничения записывает исполнитель._
+
+### Ревью E44
+
+_Отдельные Astra max до реализации и после неё ещё не выполнены._
+
+
 ## Следующее назначение: три SQL-отказа E41/E42/E48, 2026-12-30
 
 - **Ветка/worktree:** `work/journal-ffi-expectations`, `/home/puflik/src/Plinth-journal-ffi-expectations`; **основа:** `a5d7a5469b6e41f5cb58f424c26ef1e071154d0b`.

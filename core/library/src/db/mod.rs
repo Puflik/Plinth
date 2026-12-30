@@ -18,6 +18,8 @@ pub mod startup_probe;
 #[cfg(test)]
 mod startup_probe_tests;
 #[cfg(test)]
+mod startup_probe_version_tests;
+#[cfg(test)]
 mod startup_probe_wal_tests;
 
 use std::path::PathBuf;
