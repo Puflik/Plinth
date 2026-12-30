@@ -164,7 +164,13 @@ git diff --check
 
 ## Отчёт исполнителя
 
-_Фактические модель/effort, коммиты, изменения, проверки, свежий runtime и ограничения._
+Фактически `gpt-6.1-sol`, `high`; начало на `2ff41ab` в назначенном worktree/ветке. Прочитаны AGENTS/README/AGENT_ROLES, точный план, 25 защищённых тестов и допуск Astra max `journal-plnm-pre-20261231.md` из основного worktree; применены rust-patterns/rust-testing/git-workflow. Граф устарел, query и CODEX проверены координатором. Назначенный соседний worktree требует sandbox escalation для записи; первая попытка записи не внесла изменений.
+
+Реализован новый `mirror::strict`: checked aggregate budgets до коллекций/CRC/Yrs, буквальные уникальные имена и сортировка, собственная строгая проверка PLNM версии/пустого payload, независимый strict raw-v2 helper на отдельный Doc, union пометок каждого state до containment, сохранение всех индивидуальных counts/timestamps. Held содержит только прямо именованные superseded в порядке имени; ancestors не добавляются, при пустом held containment пропускается. Весь новый путь закрыт catch_unwind. В `journal::inspect` вынесен общий финальный strict-блок без изменения проверок pending/компонентов/unreadable/projection; tolerant decode и остальные файлы не менялись.
+
+**СТОП: первый runtime дал 24 PASS / 1 FAIL**, exit 101: `crc_valid_yrs_apply_panic_is_reported_as_malformed_without_unwinding`. `/tmp/plinth-plnm-72sokM18/targeted.log`. Использованы ровно согласованные target/profile/jobs и команда задания. Падение — Yrs `updates/encoder.rs:268`, `attempt to subtract with overflow`: защищённый fixture перекодирует известный v1 apply-panic corpus через `Update::decode_v1(&raw_v1)?.encode_v2()` до входа в `inspect_plnm` и до тестового `catch_unwind`. Новая реализация в этом fixture ещё не вызывается. Согласно правилу сомнительного защищённого теста работа остановлена и вопрос передан координатору; защита не изменена, корректировка production не предпринималась. Нужна проверка/решение планировщика или независимого ревьюера о создании корректного v2 panic-fixture; исполнитель не меняет тесты или профиль ради GREEN.
+
+Scoped rustfmt --check, git diff --check и сравнение защищённого файла с `5cff77c` PASS. Регрессии и Clippy ещё не запускались из-за обязательного останова; 25 PASS не достигнуты. Полный plinth-sync/FFI и push остаются координатору. Коммит содержит только три разрешённых production-файла и этот раздел отчёта.
 
 ## Ревью
 

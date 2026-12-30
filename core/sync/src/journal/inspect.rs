@@ -160,6 +160,33 @@ fn inspect(input: JournalInput<'_>) -> Result<JournalInspection, InspectError> {
             mark.seq = seq;
         }
     }
+    let (state, projection) = inspect_state(&doc, &roots)?;
+    let txn = doc.transact();
+    Ok(JournalInspection {
+        mark,
+        projection,
+        state,
+        snapshot_v2: txn.encode_state_as_update_v2(&StateVector::default()),
+        state_vector: txn.state_vector().encode_v1(),
+        layout,
+        decoded_frames: decoded_frames as u64,
+        skipped_frames: 0,
+        unreadable_records: 0,
+        pending_updates: 0,
+        pending_deletes: 0,
+    })
+}
+
+/// Inspect a complete raw v2 snapshot independently of any neighboring files.
+/// The caller guards the entire inspection path against Yrs panics.
+pub(crate) fn inspect_snapshot_v2(bytes: &[u8]) -> Result<JournalState, InspectError> {
+    let doc = Doc::new();
+    let roots = Roots::new(&doc);
+    doc.transact_mut().apply_update(update(bytes, true)?).map_err(|_| InspectError::Malformed)?;
+    inspect_state(&doc, &roots).map(|(state, _)| state)
+}
+
+fn inspect_state(doc: &Doc, roots: &Roots) -> Result<(JournalState, StartupProjection), InspectError> {
     let txn = doc.transact();
     // Dependencies may cross frames and are checked only after all frames.
     if txn.store().pending_update().is_some() || txn.store().pending_ds().is_some() {
@@ -184,19 +211,7 @@ fn inspect(input: JournalInput<'_>) -> Result<JournalInspection, InspectError> {
         return Err(InspectError::Malformed);
     }
     let projection = project(&state)?;
-    Ok(JournalInspection {
-        mark,
-        projection,
-        state,
-        snapshot_v2: txn.encode_state_as_update_v2(&StateVector::default()),
-        state_vector: txn.state_vector().encode_v1(),
-        layout,
-        decoded_frames: decoded_frames as u64,
-        skipped_frames: 0,
-        unreadable_records: 0,
-        pending_updates: 0,
-        pending_deletes: 0,
-    })
+    Ok((state, projection))
 }
 
 fn blob(id: impl EntityId) -> V {

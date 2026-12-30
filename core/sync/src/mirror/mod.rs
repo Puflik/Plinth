@@ -14,6 +14,7 @@
 //! [`restore`] имён не знают, и все копии у них живые.
 
 mod format;
+pub mod strict;
 
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
