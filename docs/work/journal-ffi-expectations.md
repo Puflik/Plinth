@@ -57,7 +57,13 @@ db::startup_probe_version_tests::schema_4_declared_3_is_malformed_twice FAILED
 
 ### Отчёт исполнителя E44
 
-_Не начат; перед ним требуется отдельное Astra max плана. Фактические модель/effort, commit, проверки и ограничения записывает исполнитель._
+Фактически `gpt-6.1-sol`, `high`; без подагентов. Прочитаны задание, правила, m0002/m0003/m0004, защищённый lower-набор и допуск Astra max `docs/work/journal-e44-lower-pre-20261230.md` основного клона. Ветка была чистая на `bd6a6cead2ddcc359043b78c4495b7b517757fff`; baseline координатора принят: library 300/6, FFI 247/7. Применены rust-patterns/rust-testing. Граф запрошен координатором и отстаёт.
+
+Изменены только `validate_schema` и приватный helper в `startup_probe.rs`: таблица будущей m0002 проверяется через `sqlite_schema` с `COLLATE NOCASE`; все перечисленные будущие m0003/m0004 колонки — через `pragma_table_xinfo` и `eq_ignore_ascii_case`, включая generated. Проверка выполняется по той же SQLite-транзакции DB/WAL, что `user_version`, до обязательных объектов; посторонние таблицы/колонки/индексы не запрещаются. Захват, бюджеты, typed errors, WAL/SHM, чтение версии, проекция, cleanup и session не менялись.
+
+Свежий полный `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo +1.98.1 test --locked --offline -p plinth-library --lib -- --test-threads=2` из `core`: **306 PASS/0 FAIL/0 ignored**, exit 0, `library.log`; включает все 10 новых lower и прежние WAL/Unsupported/malformed/incomplete. Полный FFI с теми же flags и `-p plinth-ffi --lib -- --test-threads=1`: **248 PASS/6 прежних FAIL/0 ignored**, ожидаемый exit 101, `ffi.log`. Поимённая `compare.py` PASS: library совпадает по всем 306 именам с baseline координатора, ровно шесть новых lower FAILED → ok; FFI совпадает по всем 254 именам с SQL-этапом, ровно E44 FAILED → ok, прочие 253 исхода неизменны, независимый `sql-expected.txt` совпал. Пять прежних snapshot RED и M110 сохраняются; merge/release запрещены.
+
+Все логи и скрипты — `/tmp/plinth-e44-code-sol/`. Workspace `cargo +1.98.1 fmt --all -- --check` PASS. `protection.py` PASS: все прежние полные protected-опоры, test-модули и подключения неизменны, новые version-tests и весь db/mod.rs точны на `86123cc1b6c5e3795c86c6dc76895d07808163f1`, исторический документ и текст до/после этого отчёта сохранены; diff содержит только два назначенных файла. Production не корректировался после проверок; неожиданных падений и repair attempts нет. Workspace `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo +1.98.1 clippy --workspace --all-targets --locked --offline -- -D warnings` PASS, exit 0, `clippy.log`; `git diff --check` PASS. Локальный коммит этой реализации содержит ровно два назначенных файла; итоговый SHA передан координатору отдельно. Push не выполнялся. Android runtime, независимые WAL-first/отдельные признаки, CI, Astra max после кода и публикация — координатору; здесь не заявлены.
 
 ### Ревью E44
 

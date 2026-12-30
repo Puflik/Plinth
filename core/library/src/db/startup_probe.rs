@@ -216,6 +216,32 @@ fn sql_error(error: rusqlite::Error) -> ProbeError {
 }
 
 fn validate_schema(conn: &Connection, version: u32) -> Result<(), ProbeError> {
+    // Inspect the same SQLite snapshot as user_version, including committed WAL.
+    // Only known objects from later app migrations contradict an older version.
+    if version < 2 {
+        let has_scan_file: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?1 COLLATE NOCASE)",
+                ["scan_file"],
+                |r| r.get(0),
+            )
+            .map_err(sql_error)?;
+        if has_scan_file {
+            return Err(ProbeError::Malformed);
+        }
+    }
+    if version < 3 {
+        for table in ["track", "album"] {
+            reject_future_columns(conn, table, &["title_sort", "artist_sort"])?;
+        }
+        reject_future_columns(conn, "artist", &["name_sort"])?;
+        reject_future_columns(conn, "scan_file", &["folder"])?;
+    }
+    if version < 4 {
+        for table in ["track", "album"] {
+            reject_future_columns(conn, table, &["sort_artist_credit"])?;
+        }
+    }
     // These descriptions are read as text, never executed as migrations.
     let source = include_str!("migrations/m0001_initial.rs");
     let schema = source.split("const SCHEMA: &str = \"").nth(1).ok_or(ProbeError::Incomplete)?;
@@ -263,6 +289,19 @@ fn validate_schema(conn: &Connection, version: u32) -> Result<(), ProbeError> {
             expected.push(("folder", "TEXT", true, 0));
         }
         check_columns(conn, "scan_file", &expected)?;
+    }
+    Ok(())
+}
+
+fn reject_future_columns(conn: &Connection, table: &str, forbidden: &[&str]) -> Result<(), ProbeError> {
+    // xinfo also reports generated columns; SQLite identifiers ignore ASCII case.
+    let mut statement = conn.prepare("SELECT name FROM pragma_table_xinfo(?1)").map_err(sql_error)?;
+    let names = statement.query_map([table], |r| r.get::<_, String>(0)).map_err(sql_error)?;
+    for name in names {
+        let name = name.map_err(sql_error)?;
+        if forbidden.iter().any(|column| name.eq_ignore_ascii_case(column)) {
+            return Err(ProbeError::Malformed);
+        }
     }
     Ok(())
 }
