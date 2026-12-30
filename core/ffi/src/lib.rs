@@ -29,6 +29,7 @@ mod r1_4_tests;
 mod r1_5_tests;
 #[cfg(test)]
 mod r9b_tests;
+mod returned_journal_preview;
 #[cfg(test)]
 mod returned_journal_preview_tests;
 mod session;
@@ -48,6 +49,9 @@ use std::sync::Arc;
 
 pub use logging::{CoreLogLevel, CoreLogRecord, CoreLogger};
 use plinth_types::CoreError;
+pub use returned_journal_preview::{
+    ReturnedJournalFile, ReturnedJournalInput, ReturnedJournalPreview, ReturnedJournalSummary,
+};
 pub use session::Core;
 pub use types::{IntegrityOutcome, NewPlay, PlaylistItem, StartupReport};
 
