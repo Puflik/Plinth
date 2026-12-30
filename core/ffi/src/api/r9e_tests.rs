@@ -355,8 +355,10 @@ fn two_explicit_start_overs_leave_both_old_mirrors_superseded() {
             expected.assert_on(&core);
             (core.mirror_copy().unwrap(), expected)
         };
+        assert_ne!(first.name, second.name);
         let second_path = save_mirror(&dir, "second", &second.name, &second.content);
         corrupt(&dir);
+        let latest_damaged = fs::read(dir.0.join(JOURNAL).join("snapshot")).unwrap();
         assert!(complete_start_over(&dir) > 0);
         let core = Core::open(dir.path()).unwrap();
         ordinary(&core);
@@ -376,7 +378,11 @@ fn two_explicit_start_overs_leave_both_old_mirrors_superseded() {
         }
         drop(core);
         assert_reopens(&dir, &expected);
-        assert_eq!(crate::r1_4_tests::aside(&dir).len(), 2);
+        let kept = crate::r1_4_tests::aside(&dir);
+        assert_eq!(kept.len(), 1, "only the latest damaged snapshot is retained");
+        assert_eq!(fs::read(dir.0.join(JOURNAL).join("aside").join(&kept[0])).unwrap(), latest_damaged);
+        assert_mirror(&first_path, &first.name, &first.content);
+        assert_mirror(&second_path, &second.name, &second.content);
     }
 }
 #[test]
@@ -413,6 +419,7 @@ fn completed_start_over_imports_old_passports_without_resurrecting_ratings() {
         before_restore.assert_on(&core);
         core.seed_for_test(vec![kino()]).unwrap();
         let new_kino = at(&core, KINO);
+        assert_ne!(new_kino, kino_z, "the fresh scan has not acquired the old passport ID yet");
         assert!(liked(&core).is_empty(), "nothing links the new file to the old data yet");
         before_restore.assert_on(&core);
         let found = core.inspect_mirror(vec![dup(&copy_z), dup(&copy_c)]).unwrap();
@@ -422,16 +429,28 @@ fn completed_start_over_imports_old_passports_without_resurrecting_ratings() {
         assert_eq!(liked(&core), ["Кукушка"], "the passport did not come back");
         assert_eq!(core.user_data(queen_z).unwrap().rating, None, "the rating removed after the damage is back");
         assert_eq!(restored.merged, 1, "only the copy with the passport brings something");
-        let expected = before_restore.relinked(kino_z, new_kino);
+        let expected = before_restore;
+        assert_eq!(at(&core, KINO), kino_z, "the passport rekeys the catalog to the old ID");
+        assert!(core.user_data(kino_z).unwrap().liked);
         expected.assert_on(&core);
         let again = core.restore_mirror(vec![dup(&copy_z), dup(&copy_c)]).unwrap();
         assert_eq!((again.merged, again.relinked), (0, 0), "the second restore changes nothing");
         assert_eq!(liked(&core), ["Кукушка"]);
+        assert_eq!(at(&core, KINO), kino_z);
+        assert!(core.user_data(kino_z).unwrap().liked);
         expected.assert_on(&core);
         assert_mirror(&z_path, &copy_z.name, &copy_z.content);
         assert_mirror(&c_path, &copy_c.name, &copy_c.content);
         drop(core);
-        assert_reopens(&c, &expected);
+        for _ in 0..2 {
+            let core = Core::open(c.path()).unwrap();
+            ordinary(&core);
+            expected.assert_on(&core);
+            assert_eq!(at(&core, KINO), kino_z);
+            assert!(core.user_data(kino_z).unwrap().liked);
+            assert_eq!(liked(&core), ["Кукушка"]);
+            assert_eq!(core.user_data(queen_z).unwrap().rating, None);
+        }
         assert_mirror(&z_path, &copy_z.name, &copy_z.content);
         assert_mirror(&c_path, &copy_c.name, &copy_c.content);
     }

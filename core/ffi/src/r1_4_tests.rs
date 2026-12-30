@@ -270,12 +270,6 @@ impl Projection {
         expected.users.retain(|u| u.liked || u.rating.is_some() || u.play_count > 0 || u.last_played_at.is_some());
         expected
     }
-    pub(crate) fn relinked(&self, old: TrackId, new: TrackId) -> Self {
-        let mut expected = self.rebuilt();
-        expected.users.iter_mut().find(|u| u.track == old).unwrap().track = new;
-        expected.sort();
-        expected
-    }
     pub(crate) fn plus(&self, other: &Self) -> Self {
         let mut expected = self.clone();
         expected.users.extend(other.users.clone());
@@ -286,7 +280,7 @@ impl Projection {
         expected.subscriptions.extend(other.subscriptions.clone());
         expected.blocks.extend(other.blocks.clone());
         if other.settings != SyncedSettings::default() {
-            expected.settings = other.settings.clone();
+            expected.settings = other.settings;
         }
         expected.sort();
         expected
@@ -342,10 +336,10 @@ pub(crate) fn seed_neighbors(core: &Core) -> Projection {
         Op::CreatePlaylist(playlist.clone()),
         Op::AddEntry(first.clone()),
         Op::AddEntry(second.clone()),
-        Op::Play(play.clone()),
-        Op::Decide(decision.clone()),
-        Op::Subscribe(subscription.clone()),
-        Op::Block(block.clone()),
+        Op::Play(play),
+        Op::Decide(decision),
+        Op::Subscribe(subscription),
+        Op::Block(block),
         Op::Set(Setting::VersionPreference(VersionPreference::Clean)),
     ] {
         core.record(&op).unwrap();
@@ -408,7 +402,6 @@ pub(crate) fn complete_start_over(dir: &Scratch) -> usize {
 /// H only: explicit lower materialization; never called by the A oracle.
 pub(crate) fn complete_with_device(dir: &Scratch, old: DeviceId, new: DeviceId) -> usize {
     let damaged = fs::read(snapshot(dir)).unwrap();
-    let previous = aside(dir);
     let opened = Database::open(&dir.0.join(DATABASE), IntegrityCheck::Skip).unwrap();
     assert!(opened.recovery.is_none());
     let db = opened.db;
@@ -422,10 +415,8 @@ pub(crate) fn complete_with_device(dir: &Scratch, old: DeviceId, new: DeviceId) 
     drop(journal);
     drop(db);
     let kept = aside(dir);
-    assert_eq!(kept.len(), previous.len() + 1);
-    let added: Vec<_> = kept.iter().filter(|n| !previous.contains(n)).collect();
-    assert_eq!(added.len(), 1);
-    assert_eq!(fs::read(dir.0.join(JOURNAL).join("aside").join(added[0])).unwrap(), damaged);
+    assert_eq!(kept.len(), 1, "only the latest damaged snapshot is retained");
+    assert_eq!(fs::read(dir.0.join(JOURNAL).join("aside").join(&kept[0])).unwrap(), damaged);
     carried
 }
 pub(crate) fn explicit_pending(dir: &Scratch) {
