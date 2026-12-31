@@ -34,13 +34,21 @@ README описывает выпущенную 0.2.3; текущую работ�
 
 ## Точка продолжения
 
+**31 декабря, чтение SAF.** Ветка `work/journal-saf-capture`,
+ворктри `../Plinth-journal-saf-capture` от a616569. [Контракт Astra](journal-saf-design-20261231.md)
+определяет новый Kotlin-компонент для полного чтения `.plinth/journal`
+через ContentResolver до открытия Core. Не использовать обычный
+`SafMirrorFolder.read`, не вызывать adopt, не назначать папку для записи.
+Локальный стенд при наличии в `/tmp/plinth-saf-R6fA7dXM/`.
+
 **31 декабря, предпросмотр внешних копий для Kotlin.** Ветка
 `work/journal-plnm-preview` в `../Plinth-journal-plnm-preview` от c363ef0.
 [Код Sol](https://github.com/Puflik/Plinth/commit/a616569f503739346c80d2077ef2b11e23453eca)
 по [допуску Astra](journal-plnm-preview-pre-20261231.md) проверен на
 [эмуляторе](journal-plnm-preview-android-20261231.md). Опора 7c358d3,
-8/8 новых проверок, FFI 313/314, прежний M110. Перед слиянием
-нужны заключение по коду и успешный CI. Реального чтения папки через
+8/8 новых проверок, FFI 313/314, прежний M110. [Astra приняла код](journal-plnm-preview-post-20261231.md).
+Серверные результаты Rust на [GitHub](https://github.com/Puflik/Plinth/actions/runs/52865523034)
+совпали с локальными. Слияние заблокировано. Реального чтения папки через
 SAF пока нет. Следующий шаг — строгий захват без открытия Core,
 пропуска недоступных файлов и назначения папки для записи.
 Цель — передать полный набор PLNM в Rust без открытой библиотеки,
