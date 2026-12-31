@@ -34,15 +34,18 @@ README описывает выпущенную 0.2.3; текущую работ�
 
 ## Точка продолжения
 
-**31 декабря, чтение SAF.** Ветка `work/journal-saf-capture`,
+**1 января, чтение SAF.** Ветка `work/journal-saf-capture`,
 ворктри `../Plinth-journal-saf-capture` от a616569. [Контракт Astra](journal-saf-design-20261231.md)
 определяет новый Kotlin-компонент для полного чтения `.plinth/journal`
 через ContentResolver до открытия Core. Не использовать обычный
 `SafMirrorFolder.read`, не вызывать adopt, не назначать папку для записи.
 Локальный стенд при наличии в `/tmp/plinth-saf-R6fA7dXM/`.
-**Далее Astra max до кода** по [заданию Sol](https://github.com/Puflik/Plinth/commit/1305ea470802d7f41c209447b0659bf415495bbf)
+[Допуск Astra до кода](journal-saf-pre-20270101.md) по [заданию Sol](https://github.com/Puflik/Plinth/commit/1305ea470802d7f41c209447b0659bf415495bbf)
 и [21 проверке](https://github.com/Puflik/Plinth/commit/20fb37958874204a604c4362043b4f3c664c67f7).
-Ветка опубликована, реализации пока нет. В каталоге стенда сохранены
+Sol high приступил к реализации. Исходная проверка GitHub обнаружила
+ошибки оформления защищённого Android-теста, оставить вне коммита кода.
+Для итогового ревью проверить отмену во время блокирующего чтения.
+В каталоге стенда сохранены
 Copies.kt и Check.kt для отдельной пробы на эмуляторе API 35.
 Читатель ещё не проверялся. Gradle запускается из нового ворктри
 с CARGO_TARGET_DIR в `../Plinth-journal-ffi-expectations/core/target`,
