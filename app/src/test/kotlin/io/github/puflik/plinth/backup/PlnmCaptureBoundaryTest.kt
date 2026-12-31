@@ -27,31 +27,32 @@ class PlnmCaptureBoundaryTest {
 
     private companion object {
         val FILES = listOf("PlnmCapture", "StrictPlnmCapture", "SafPlnmCapture")
-        val FORBIDDEN = listOf(
-            "io.github.puflik.plinth.ffi",
-            "com.sun.jna",
-            "PlinthCore",
-            "MirrorFolder",
-            "MirrorFile",
-            "JournalMirror",
-            "AppSettings",
-            "DataStore",
-            "SharedPreferences",
-            "takePersistableUriPermission",
-            "releasePersistableUriPermission",
-            "grantUriPermission",
-            "revokeUriPermission",
-            "openOutputStream",
-            "openTypedAssetFile",
-            "createDocument",
-            "deleteDocument",
-            "renameDocument",
-            "moveDocument",
-            "copyDocument",
-            "readBytes(",
-            "mapNotNull",
-            "GlobalScope",
-            "ContentValues",
-        )
+        val FORBIDDEN =
+            listOf(
+                "io.github.puflik.plinth.ffi",
+                "com.sun.jna",
+                "PlinthCore",
+                "MirrorFolder",
+                "MirrorFile",
+                "JournalMirror",
+                "AppSettings",
+                "DataStore",
+                "SharedPreferences",
+                "takePersistableUriPermission",
+                "releasePersistableUriPermission",
+                "grantUriPermission",
+                "revokeUriPermission",
+                "openOutputStream",
+                "openTypedAssetFile",
+                "createDocument",
+                "deleteDocument",
+                "renameDocument",
+                "moveDocument",
+                "copyDocument",
+                "readBytes(",
+                "mapNotNull",
+                "GlobalScope",
+                "ContentValues",
+            )
     }
 }
