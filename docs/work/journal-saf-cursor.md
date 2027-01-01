@@ -4,7 +4,7 @@
 > Порядок: `docs/work/README.md`.
 
 - **Ветка:** `work/journal-saf-cursor` · **Ворктри:** `C:\claude\Plinth-journal-saf-cursor`.
-- **Основа:** `78cb47c7c21deef5b7ad364d01fb9d64cf6f5048` · **Коммит тестов:** ожидается первый локальный коммит.
+- **Основа:** `78cb47c7c21deef5b7ad364d01fb9d64cf6f5048` · **Коммит тестов:** `035adb84ef582d94a11008ab7ac0042b42a771e9` (первый в ветке).
 - **Откуда:** B1, `C:\claude\Plinth\docs\work\journal-saf-post-20270101.md`, разделы «Контракт ограниченной коррекции B1» и «Необходимая защита коррекции» (Astra max).
 - **Данные пользователя:** да, полнота read-only снимка журнала SAF.
 - **Исследование и ревью:** `gpt-6-astra`, `max`.
@@ -49,7 +49,7 @@ Failure и отмена не возвращают префикс/пустой Su
 - **Менять исполнителю:** `app/src/main/kotlin/io/github/puflik/plinth/backup/SafPlnmCapture.kt`; только раздел «Отчёт исполнителя» этого задания.
 - **Не трогать:** всё остальное, в том числе StrictPlnmCapture, Core, зависимости, manifest, UI, старую защиту `48ea309`, CHANGELOG, tasks, decisions, AGENTS.
 - **Защищённые тесты** (исполнителю не менять, не удалять, не глушить):
-  - новый `app/src/androidTest/kotlin/io/github/puflik/plinth/backup/SafPlnmCursorTest.kt` — опорный SHA в шапке после первого коммита;
+  - новый `app/src/androidTest/kotlin/io/github/puflik/plinth/backup/SafPlnmCursorTest.kt` — опорный SHA `035adb84ef582d94a11008ab7ac0042b42a771e9`;
   - прежняя защита `48ea309`: `app/src/androidTest/kotlin/io/github/puflik/plinth/backup/SafPlnmCaptureContractTest.kt`, `app/src/test/kotlin/io/github/puflik/plinth/backup/PlnmCaptureContractTest.kt`, `app/src/test/kotlin/io/github/puflik/plinth/backup/PlnmCaptureBoundaryTest.kt`.
 
 ## Тесты (написаны в коммите тестов)
@@ -69,8 +69,10 @@ CursorWrapper, ContentResolver.wrap и InstrumentationRegistry на API30+.
 - Лимит файлов/строк на большом journal → LimitExceeded после второй строки, без предварительного обхода/открытия файлов.
 
 Старый код доверяет одному moveToNext=false и не читает count/position: новые
-проверки должны падать утверждениями, а не компиляцией. Результат RED добавит
-координатор на AVD; планировщик не запускает сборки по явному распределению.
+проверки падают утверждениями, а не компиляцией. Координатор подтвердил точный
+RED опоры 035adb8 на API30: run=16, failures=7, skipped=0; все семь сбоев
+относятся к новому классу, прежние семь сценариев зелёные. Планировщик сборки
+не запускал по явному распределению.
 
 ## Проверки
 
@@ -104,7 +106,14 @@ Astra max проверила план до кода и точный резуль
 
 Фактически `gpt-6.1-sol`, `xhigh`; прочитаны правила, шаблон, контракт B1,
 адаптер и прежний Android-стенд. Подготовлена отдельная защита полной матрицы;
-production и прежние тесты не изменены. Компиляция и RED переданы координатору.
+production и прежние тесты не изменены. Первый локальный коммит защиты:
+035adb84ef582d94a11008ab7ac0042b42a771e9. Координатор выполнил свежую
+компиляцию и реальный API30 прогон через Windows probe-build.ps1 для точного
+035adb8: 7 прежних + 9 новых, run=16 failures=7 skipped=0. Все семь
+assertion-failures в SafPlnmCursorTest, включая ложный Success; прежние семь
+зелёные. Лог: build/plinth-saf-check-20270101/runtime-final-red.log.
+Это результат координатора, не самостоятельный прогон планировщика.
+ktlint/detekt/lint, CI и независимый допуск Astra max остаются следующему этапу.
 Лимиты перед запуском по сообщению координатора: 60% / 19%; агентов не запускал.
 
 ## Отчёт исполнителя
