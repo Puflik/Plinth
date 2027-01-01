@@ -247,7 +247,7 @@ class SafPlnmCursorTest {
         }
 
         override fun getCount(): Int {
-            if (fault == Fault.THROW_COUNT_INITIAL && moves == 0) throw IOException("initial count")
+            if (isInitialCountFailure()) throw IOException("initial count")
             if (fault == Fault.THROW_COUNT_END && moves > rowCount) throw IOException("EOF count")
             return when {
                 fault == Fault.NEGATIVE_COUNT -> -1
@@ -258,6 +258,8 @@ class SafPlnmCursorTest {
                 else -> super.getCount()
             }
         }
+
+        private fun isInitialCountFailure(): Boolean = fault == Fault.THROW_COUNT_INITIAL && moves == 0
 
         override fun getPosition(): Int {
             if (fault == Fault.THROW_POSITION_INITIAL && moves == 0) throw IOException("initial position")
@@ -322,8 +324,10 @@ class SafPlnmCursorTest {
                         oldPosition: Int,
                         newPosition: Int,
                     ): Boolean =
-                        !((activeFault == Fault.FALSE_FIRST && newPosition == 0) ||
-                            (activeFault == Fault.FALSE_SECOND && newPosition == 1))
+                        !(
+                            (activeFault == Fault.FALSE_FIRST && newPosition == 0) ||
+                                (activeFault == Fault.FALSE_SECOND && newPosition == 1)
+                        )
                 }
             val rows = rows(parent, visit)
             for (row in rows) matrix.addRow(columns.map { row[it] })
@@ -367,7 +371,8 @@ class SafPlnmCursorTest {
             try {
                 val bytes = if (DocumentsContract.getDocumentId(uri) == "a") byteArrayOf(1, 2) else byteArrayOf(3)
                 file.writeBytes(bytes)
-                return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                return ParcelFileDescriptor
+                    .open(file, ParcelFileDescriptor.MODE_READ_ONLY)
                     .also { descriptors.add(it) }
             } finally {
                 check(file.delete())
