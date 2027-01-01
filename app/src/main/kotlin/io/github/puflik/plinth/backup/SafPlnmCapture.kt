@@ -90,6 +90,8 @@ class SafPlnmCapture(
         private val cursor: Cursor,
     ) : PlnmListing {
         private val closed = AtomicBoolean()
+        private var expectedCount = -1
+        private var emitted = 0
         private val columns by lazy {
             COLUMNS.map { column ->
                 val index = cursor.getColumnIndex(column)
@@ -102,11 +104,35 @@ class SafPlnmCapture(
 
         override fun next(): PlnmEntry? {
             val indices = columns
-            if (!cursor.moveToNext()) return null
+            if (!advance()) return null
             val values = indices.take(STRING_COLUMNS).map { if (cursor.isNull(it)) null else cursor.getString(it) }
             val flags = indices[FLAGS_COLUMN].let { if (cursor.isNull(it)) null else cursor.getInt(it) }
             val size = indices[SIZE_COLUMN].let { if (cursor.isNull(it)) null else cursor.getLong(it) }
             return PlnmEntry(values[0], values[1], values[2], flags, size)
+        }
+
+        private fun advance(): Boolean {
+            // Initialize only after track(), inside the caller's resource cleanup.
+            val count = cursor.count
+            captureRequire(count >= 0, CaptureError.IncompleteSource)
+            if (expectedCount < 0) expectedCount = count
+            captureRequire(count == expectedCount, CaptureError.ChangedDuringRead)
+            captureRequire(cursor.position == emitted - 1, CaptureError.IncompleteSource)
+
+            val moved = cursor.moveToNext()
+            val updatedCount = cursor.count
+            captureRequire(updatedCount >= 0, CaptureError.IncompleteSource)
+            captureRequire(updatedCount == expectedCount, CaptureError.ChangedDuringRead)
+            val position = cursor.position
+            if (!moved) {
+                captureRequire(emitted == expectedCount, CaptureError.Unavailable)
+                captureRequire(position == expectedCount, CaptureError.IncompleteSource)
+                return false
+            }
+            captureRequire(emitted < expectedCount && position == emitted, CaptureError.IncompleteSource)
+            // The bound above keeps this increment safe even for Int.MAX_VALUE rows.
+            emitted++
+            return true
         }
 
         override fun close() {
