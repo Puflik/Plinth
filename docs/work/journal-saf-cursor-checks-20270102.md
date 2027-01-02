@@ -40,13 +40,22 @@ Android Lint показал 41 предупреждение, ошибок нет
 Все 14 проверок контракта и границ чтения SAF прошли в обеих версиях.
 Тесты DataStore и R8 не изменялись.
 
+На e6ebb4b [Android CI на GitHub](https://github.com/Puflik/Plinth/actions/runs/53288236979/job/165026473870)
+успешно завершил проверки, включая обе сборки Android, R8 и контроль
+размеров APK. Семь ошибок DataStore воспроизвелись на локальной
+Windows и не повторились в этом задании CI.
+
 ## Штатная инструментальная проверка
 
 На том же Plinth_API_30 установлен собранный вариант githubDebug
 с AndroidJUnitRunner. Отдельно запущенный SafPlnmCursorTest прошёл 9/9.
-В полном пакете backup прошли все 16 тестов SAF. Остальные 11 проверок
-CoreJournalMirrorContractTest и ReinstallRestoreTest завершились ошибкой
-открытия каталога `startup path component is not an ordinary directory`.
+В полном пакете backup прошли все 16 тестов SAF. Из остальных 11 проверок
+CoreJournalMirrorContractTest и ReinstallRestoreTest десять явно сообщили
+`startup path component is not an ordinary directory`. В одиннадцатой
+проверке вместо файла получен null. На базовой 78cb47c зафиксированы
+те же 11 имён с ошибками среди 18 тестов. Имена сопоставлены по журналам
+AndroidJUnitRunner на одном Plinth_API_30. Девяти новых тестов курсора
+на 78cb47c ещё не было.
 Это разные проверки. Зелёный результат компонента не доказывает, что
 проверки резервирования всего приложения проходят.
 
