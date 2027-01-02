@@ -5,7 +5,7 @@
 
 - **Ветка:** work/journal-saf-preview; **ворктри:** C:\claude\Plinth-journal-saf-preview.
 - **Основа:** a6bdd55c92a059dedee4444f1f256f03d22711b0, прежняя work/journal-backup-path, не main.
-- **Коммит тестов:** будет записан отдельным docs-коммитом после первого коммита защиты.
+- **Коммит тестов:** fbe02e6cdfe37e3c75b9399c64733ce23bc030c4 — первый коммит ветки после базы, семь новых файлов.
 - **Откуда:** утверждённое решение C:\claude\Plinth\docs\work\journal-saf-preview-design-20270102.md.
 - **Данные пользователя:** да, read-only проверка переносимых журнальных копий.
 - **Исследование и ревью:** gpt-6-astra / max.
@@ -237,7 +237,7 @@ $env:ANDROID_SERIAL = '<verified-emulator-serial>'
 
 2027-01-02, фактически gpt-6.1-sol / xhigh. Прочитаны AGENTS/README/AGENT_ROLES/TEMPLATE и ограниченный CODEX. Выборочно сверены Capture/compare, generated NoHandle/AutoCloseable/unsigned DTO и категории Rust strict. Подготовлены 14 JVM-контрактов, два стража, семь Android-контрактов и три побайтно скопированных synthetic assets. Production/старые тесты не изменены; дополнительные агенты, сборки и push не запускались.
 
-Координатор на подготовленной защите подтвердил обе compile-RED из-за отсутствующих типов нового моста, ktlint и detekt зелёные после форматирования. Исходный API отсутствует на a6bdd55. Усиление wide limits внесено после этой проверки; координатор повторяет проверки на окончательной опоре. Android execution/lint ещё не выполнялись на новом production: его пока нет. Логи координатора: build/plinth-preview-check/early-red.log, format.log, plan-red.log (до усиления); baseline-red.log создаётся координатором после фиксации опоры. Коммиты и окончательная опора фиксируются отдельным docs-коммитом.
+Координатор на подготовленной защите подтвердил обе compile-RED из-за отсутствующих типов нового моста, ktlint и detekt зелёные после форматирования. Исходный API отсутствует на a6bdd55. Усиление wide limits внесено после этой проверки; координатор повторяет проверки на окончательной опоре. Android execution/lint ещё не выполнялись на новом production: его пока нет. Логи координатора: build/plinth-preview-check/early-red.log, format.log, plan-red.log (до усиления); baseline-red.log создаётся координатором после фиксации опоры. Опора защиты: fbe02e6cdfe37e3c75b9399c64733ce23bc030c4; настоящий docs-коммит фиксирует её отдельно. Все три SHA-256 assets совпали с исходными; staged diff --check чистый. Проверка cancellation сохраняет исходное исключение либо его original cause при стандартном stacktrace recovery coroutines. Последующие проверки baseline-red.log выполняет координатор; их результат не приписывается этому этапу.
 
 ## Отчёт исполнителя
 
