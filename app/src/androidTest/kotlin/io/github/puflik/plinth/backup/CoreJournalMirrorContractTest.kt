@@ -22,7 +22,10 @@ import java.util.UUID
 class CoreJournalMirrorContractTest : JournalMirrorContractTest() {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    override fun install(): Installation = CoreInstallation(File(context.cacheDir, "core-mirror-" + UUID.randomUUID()))
+    override fun install(): Installation =
+        CoreInstallation(
+            File(backupTestDirectory(context.cacheDir, context.packageName), "core-mirror-" + UUID.randomUUID()),
+        )
 
     override fun uninstall(installation: Installation) = (installation as CoreInstallation).close()
 

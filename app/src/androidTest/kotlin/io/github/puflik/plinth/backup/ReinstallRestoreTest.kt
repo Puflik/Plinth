@@ -143,7 +143,9 @@ class ReinstallRestoreTest {
     }
 
     private fun install() =
-        Installation(File(context.cacheDir, "reinstall-" + UUID.randomUUID())).also {
+        Installation(
+            File(backupTestDirectory(context.cacheDir, context.packageName), "reinstall-" + UUID.randomUUID()),
+        ).also {
             installations +=
                 it
         }
