@@ -241,7 +241,9 @@ $env:ANDROID_SERIAL = '<verified-emulator-serial>'
 
 ## Отчёт исполнителя
 
-Production ещё не начат; перед ним требуется отдельный допуск Astra max.
+2027-01-02, фактически gpt-6.1-sol / xhigh. Реализация после отдельного допуска Astra max из journal-saf-preview-pre-20270102.md на b61254c; protected baseline fbe02e6. Добавлены только PlnmPreviewModels.kt и PlnmPreviewBridge.kt: полный буквальный snapshot и четыре исходных budgets передаются в Rust; DTO сохраняют ширину чисел, relations, порядок и независимость контейнеров. Proposal держит неизменную опору через собственную операцию повтора, не хранит native handle. Повтор делает один capture, совместно проверяет SAF identity и настоящий Rust strict, всегда закрывает локальный native handle до возврата worker. Отмена перебрасывается отдельно и проверяется перед публикацией любого DTO; ошибки не раскрывают строки/cause. Защищённые тесты, assets, старые production-файлы и прочие документы не изменялись.
+
+Координатор выполнил форматирование и все проверки; исправления после ошибок не потребовались. baseline-red.log подтверждает исходный compile-RED обеих целей; production-format.log содержит только пробельные изменения двух новых файлов. preview.log: BUILD SUCCESSFUL, JVM с --rerun — 32/32, ktlintCheck/detekt/lintGithubDebug — 0 ошибок и 21 предупреждение lint; оба APK собраны. Фактический targeted Android на API 30 с настоящим Rust: instrument-bridge.log — 7/7 новых контрактов, instrument-backup.log — 27/27 действующих backup-контрактов. Все журналы находятся в build/plinth-preview-check. Исполнитель сборки, форматтер и эмулятор не запускал. Перед локальным коммитом проверяются git diff --check и неизменность protected paths; коммит и push разрешены только в work/journal-saf-preview. Независимое итоговое Astra max ревью и разрешение слияния остаются отдельными этапами.
 
 ## Ревью
 
